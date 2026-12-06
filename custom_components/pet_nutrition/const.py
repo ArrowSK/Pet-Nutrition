@@ -1,0 +1,8 @@
+"""Pet Nutrition constants."""
+DOMAIN = "pet_nutrition"
+CONF_BOWL = "bowl_entity"
+CONF_CONSUMED = "consumed_total_entity"
+CONF_DISPENSED = "dispensed_total_entity"
+CONF_WEIGHT = "initial_weight"
+CONF_TARGET = "target_weight"
+CONF_ENERGY = "dry_energy_density"

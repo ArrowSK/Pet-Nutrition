@@ -1,0 +1,51 @@
+# Example only. Replace entity IDs with actual installed IDs.
+title: Pet Nutrition
+views:
+  - title: Overview
+    path: overview
+    icon: mdi:paw
+    cards:
+      - type: entities
+        title: Observation
+        entities:
+          - sensor.pet_bowl_mass
+          - number.pet_body_weight
+          - number.pet_target_weight
+      - type: history-graph
+        title: Bowl mass (not consumption)
+        hours_to_show: 24
+        entities:
+          - sensor.pet_bowl_mass
+  - title: Nutrition
+    path: nutrition
+    cards:
+      - type: markdown
+        content: "Enable the following statistics cards only when verified cumulative mass counters are configured. Missing data must not be interpreted as zero."
+      # - type: statistics-graph
+      #   title: Daily consumed dry food
+      #   period: day
+      #   days_to_show: 365
+      #   stat_types: [change]
+      #   entities: [sensor.pet_consumed_total]
+      # - type: statistics-graph
+      #   title: Daily dispensed dry food
+      #   period: day
+      #   days_to_show: 365
+      #   stat_types: [change]
+      #   entities: [sensor.pet_dispensed_total]
+  - title: Weight
+    path: weight
+    cards:
+      - type: entities
+        title: Weekly weigh-in
+        entities:
+          - number.pet_body_weight
+          - number.pet_target_weight
+      - type: history-graph
+        title: Recorded weight (Recorder retention applies)
+        entities: [number.pet_body_weight]
+  - title: Settings
+    path: settings
+    cards:
+      - type: entities
+        entities: [number.pet_dry_energy_density]
