@@ -1,0 +1,27 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pet Nutrition — observation",
+        "description": "Select calibrated mass sources. Optional counters must be independently verified cumulative mass totals. No feeding controls are enabled.",
+        "data": {
+          "name": "Pet name",
+          "bowl_entity": "Food tray mass sensor",
+          "consumed_total_entity": "Verified consumed mass counter (optional)",
+          "dispensed_total_entity": "Verified dispensed mass counter (optional)",
+          "initial_weight": "Current body weight (kg)",
+          "target_weight": "Target body weight (kg)",
+          "dry_energy_density": "Dry food energy (kcal/100 g)"
+        }
+      }
+    },
+    "error": {
+      "duplicate_sources": "Choose different sources for each measurement.",
+      "invalid_mass": "Source must have a valid mass reading and supported unit.",
+      "invalid_counter": "Counter must be marked total_increasing and independently verified."
+    },
+    "abort": {
+      "already_configured": "This bowl source is already configured."
+    }
+  }
+}
