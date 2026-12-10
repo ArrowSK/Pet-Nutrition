@@ -8,7 +8,8 @@ DOMAIN = "pet_nutrition"
 
 
 @pytest.mark.asyncio
-async def test_observation_lifecycle(hass):
+async def test_observation_lifecycle(isolated_pet_nutrition):
+    hass = isolated_pet_nutrition
     hass.states.async_set("sensor.synthetic_bowl", "50", {"unit_of_measurement": "g"})
     entry = MockConfigEntry(domain=DOMAIN, title="Synthetic pet", version=1,
                             data={"name": "Synthetic pet", "bowl_entity": "sensor.synthetic_bowl",
