@@ -1,0 +1,172 @@
+add_food_profile:
+  name: Add immutable food profile
+  description: Enter the actual energy density from the food label. Use a new ID when changing food.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    profile_id:
+      required: true
+      selector:
+        text:
+    name:
+      required: true
+      selector:
+        text:
+    food_type:
+      required: true
+      selector:
+        select:
+          options: [dry, wet, treat]
+    kcal_per_100g:
+      required: true
+      selector:
+        number:
+          min: 0.1
+          max: 1000
+          step: 0.1
+          mode: box
+log_food:
+  name: Log food actually consumed
+  description: Log owner-observed consumption, not food offered. Use a stable unique meal ID.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    meal_id:
+      required: true
+      selector:
+        text:
+    profile_id:
+      required: true
+      selector:
+        text:
+    grams:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 0.1
+          mode: box
+    timestamp:
+      required: true
+      selector:
+        text:
+set_daily_budget:
+  name: Set owner-approved daily calorie budget
+  description: Enter an explicitly approved budget for one date. Omit kcal to clear it.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    day:
+      required: true
+      selector:
+        text:
+    kcal:
+      selector:
+        number:
+          min: 0.1
+          max: 10000
+          step: 0.1
+          mode: box
+
+record_weight:
+  name: Record a measured body weight
+  description: Record a real weigh-in with an ISO timestamp including timezone and a stable unique observation ID.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    observation_id:
+      required: true
+      selector:
+        text:
+    kg:
+      required: true
+      selector:
+        number:
+          min: 0.1
+          max: 200
+          step: 0.01
+          mode: box
+    timestamp:
+      required: true
+      selector:
+        text:
+set_weight_loss_limit:
+  name: Set owner-approved weekly weight loss threshold
+  description: Diagnostic threshold only, not a feeding target. Omit percentage to clear.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    pct_week:
+      selector:
+        number:
+          min: 0.01
+          max: 100
+          step: 0.01
+          mode: box
+
+correct_meal:
+  name: Correct logged meal quantity
+  description: Append an auditable correction without deleting the original record. Zero means the original logged quantity was incorrect.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    correction_id:
+      required: true
+      selector:
+        text:
+    meal_id:
+      required: true
+      selector:
+        text:
+    grams:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 0.1
+          mode: box
+    reason:
+      required: true
+      selector:
+        text:
+    timestamp:
+      required: true
+      selector:
+        text:
+export_daily_csv:
+  name: Export daily nutrition CSV
+  description: Return CSV in the action response for a selected local date range (up to 400 days). No files or external transfers.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    start:
+      required: true
+      selector:
+        date:
+    end:
+      required: true
+      selector:
+        date:
