@@ -16,17 +16,20 @@ class Nutrition:
     def __init__(self, snapshot=None):
         data = snapshot if snapshot is not None else {
             "schema": 1, "profiles": {}, "meals": {}, "budgets": {}}
-        if data.get("schema") != 1:
+        if data.get("schema") not in (1, 2):
             raise ValueError("Unsupported nutrition schema")
         self.profiles = {}
         self.meals = {}
         self.budgets = {}
+        self.corrections = {}
         for profile in data["profiles"].values():
             self.add_profile(**profile)
         for meal in data["meals"].values():
             self.log_meal(**meal)
         for day, budget in data["budgets"].items():
             self.set_budget(day, budget)
+        for correction in data.get("corrections", {}).values():
+            self.correct_meal(**correction)
 
     def add_profile(self, *, profile_id, name, food_type, kcal_per_100g):
         if not isinstance(profile_id, str) or not profile_id.strip():
@@ -61,8 +64,34 @@ class Nutrition:
         else:
             raise ValueError("Budget must be explicitly supplied and positive")
 
+    def correct_meal(self, *, correction_id, meal_id, grams, reason, timestamp):
+        """Append a correction; original meal and food density remain intact."""
+        if (not isinstance(correction_id, str) or not correction_id.strip()
+                or meal_id not in self.meals or not valid_mass(grams)
+                or not isinstance(reason, str) or not reason.strip()):
+            raise ValueError("Invalid meal correction")
+        record = dict(correction_id=correction_id, meal_id=meal_id, grams=grams,
+                      reason=reason, timestamp=utc_stamp(timestamp))
+        if correction_id in self.corrections:
+            if self.corrections[correction_id] != record:
+                raise ValueError("Conflicting correction ID")
+            return
+        self.corrections[correction_id] = record
+
+    def effective_meals(self):
+        latest = {}
+        for record in self.corrections.values():
+            previous = latest.get(record["meal_id"])
+            if previous is None or (datetime.fromisoformat(record["timestamp"]), record["correction_id"]) > (
+                    datetime.fromisoformat(previous["timestamp"]), previous["correction_id"]):
+                latest[record["meal_id"]] = record
+        for meal in self.meals.values():
+            correction = latest.get(meal["meal_id"])
+            yield {**meal, "grams": correction["grams"]} if correction else meal
+
     def snapshot(self):
-        return {"schema": 1, "profiles": {k: dict(v) for k, v in self.profiles.items()},
+        return {"schema": 2, "corrections": {k: dict(v) for k, v in self.corrections.items()},
+                "profiles": {k: dict(v) for k, v in self.profiles.items()},
                 "meals": {k: dict(v) for k, v in self.meals.items()},
                 "budgets": dict(self.budgets)}
 
@@ -76,7 +105,7 @@ class Nutrition:
 
         masses = dict.fromkeys(FOOD_TYPES)
         calories = dict.fromkeys(FOOD_TYPES)
-        for meal in self.meals.values():
+        for meal in self.effective_meals():
             if not on_day(meal["timestamp"]):
                 continue
             profile = self.profiles[meal["profile_id"]]
