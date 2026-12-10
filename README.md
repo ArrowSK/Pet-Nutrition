@@ -1,5 +1,9 @@
 # Pet Nutrition
 
+<p align="center">
+  <img src="assets/banner.svg" alt="Pet Nutrition — observation-first nutrition and weight tracking for Home Assistant" width="100%">
+</p>
+
 **Understand your pet’s nutrition, monitor weight trends and make informed feeding decisions — in Home Assistant.**
 
 Pet Nutrition is a local, observation-first custom integration designed for long-term nutritional monitoring. It brings feeder measurements, manually recorded meals, body weight and owner-approved targets into one place, without taking control of your feeder.
