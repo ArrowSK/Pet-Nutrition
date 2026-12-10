@@ -3,9 +3,20 @@ import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from .const import DOMAIN
-from .nutrition import Nutrition
+from datetime import datetime, timezone
+from .ledger import utc_stamp
 
 SCHEMAS = {
+    "record_weight": vol.Schema({
+        vol.Required("entry_id"): cv.string,
+        vol.Required("observation_id"): cv.string,
+        vol.Required("kg"): vol.Coerce(float),
+        vol.Required("timestamp"): cv.string,
+    }),
+    "set_weight_loss_limit": vol.Schema({
+        vol.Required("entry_id"): cv.string,
+        vol.Optional("pct_week", default=None): vol.Any(None, vol.Coerce(float)),
+    }),
     "add_food_profile": vol.Schema({
         vol.Required("entry_id"): cv.string,
         vol.Required("profile_id"): cv.string,
@@ -27,7 +38,8 @@ SCHEMAS = {
     }),
 }
 
-METHODS = {"add_food_profile": "add_profile", "log_food": "log_meal",
+METHODS = {"record_weight": "record", "set_weight_loss_limit": "set_loss_limit",
+           "add_food_profile": "add_profile", "log_food": "log_meal",
            "set_daily_budget": "set_budget"}
 
 
@@ -43,7 +55,14 @@ def register_services(hass):
             if entry is None or entry.domain != DOMAIN or runtime is None or not runtime.active:
                 raise HomeAssistantError("Pet Nutrition entry is not loaded")
             try:
-                await runtime.update_nutrition(method, data)
+                if method == "record":
+                    if datetime.fromisoformat(utc_stamp(data["timestamp"])) > datetime.now(timezone.utc):
+                        raise ValueError("Weight observation cannot be in the future")
+                    await runtime.update_weight(method, data)
+                elif method == "set_loss_limit":
+                    await runtime.update_weight(method, data)
+                else:
+                    await runtime.update_nutrition(method, data)
             except ValueError as exc:
                 raise HomeAssistantError(str(exc)) from exc
 

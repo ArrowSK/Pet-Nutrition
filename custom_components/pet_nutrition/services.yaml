@@ -77,3 +77,45 @@ set_daily_budget:
           max: 10000
           step: 0.1
           mode: box
+
+record_weight:
+  name: Record a measured body weight
+  description: Record a real weigh-in with an ISO timestamp including timezone and a stable unique observation ID.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    observation_id:
+      required: true
+      selector:
+        text:
+    kg:
+      required: true
+      selector:
+        number:
+          min: 0.1
+          max: 200
+          step: 0.01
+          mode: box
+    timestamp:
+      required: true
+      selector:
+        text:
+set_weight_loss_limit:
+  name: Set owner-approved weekly weight loss threshold
+  description: Diagnostic threshold only, not a feeding target. Omit percentage to clear.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pet_nutrition
+    pct_week:
+      selector:
+        number:
+          min: 0.01
+          max: 100
+          step: 0.01
+          mode: box

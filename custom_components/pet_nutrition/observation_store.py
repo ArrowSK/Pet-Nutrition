@@ -8,6 +8,7 @@ from .ledger import Ledger
 from .mass import grams
 from .reconciliation import Reconciler
 from .nutrition import Nutrition
+from .weight import WeightHistory
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -18,6 +19,7 @@ class ObservationStore:
         self.entry = entry
         self.store = Store(hass, 1, f"pet_nutrition_ledger_{entry.entry_id}")
         self.nutrition_store = Store(hass, 1, f"pet_nutrition_food_{entry.entry_id}")
+        self.weight_store = Store(hass, 1, f"pet_nutrition_weight_{entry.entry_id}")
         self.lock = asyncio.Lock()
         self.unsubscribe = None
         self.tasks = set()
@@ -30,6 +32,7 @@ class ObservationStore:
     async def start(self):
         self.ledger = Ledger(await self.store.async_load())
         self.nutrition = Nutrition(await self.nutrition_store.async_load())
+        self.weight = WeightHistory(await self.weight_store.async_load())
         self.reconciler = Reconciler(
             self.ledger, consumed_source=self.entry.data.get(SOURCE_KEYS[1]))
         self.active = True
@@ -80,6 +83,17 @@ class ObservationStore:
             getattr(candidate, method)(**data)
             await self.nutrition_store.async_save(candidate.snapshot())
             self.nutrition = candidate
+
+    async def update_weight(self, method, data):
+        async with self.lock:
+            if not self.active:
+                raise ValueError("Weight recording unavailable")
+            if method not in ("record", "set_target", "set_loss_limit"):
+                raise ValueError("Unsupported weight operation")
+            candidate = WeightHistory(self.weight.snapshot())
+            getattr(candidate, method)(**data)
+            await self.weight_store.async_save(candidate.snapshot())
+            self.weight = candidate
 
     async def stop(self):
         self.active = False

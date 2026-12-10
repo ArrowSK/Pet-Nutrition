@@ -5,7 +5,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_state_change_event
 from .const import CONF_BOWL, CONF_CONSUMED, CONF_DISPENSED
 from .mass import grams
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -31,6 +31,53 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ("average30", "Logged calorie average 30 days", "kcal"),
         )
     ])
+
+
+    async_add_entities([
+        WeightSummary(entry, key, label, unit)
+        for key, label, unit in (
+            ("current_kg", "Latest measured weight", "kg"),
+            ("remaining_kg", "Weight difference to target", "kg"),
+            ("progress_pct", "Weight progress since first recorded weigh-in", "%"),
+            ("weight_change_pct", "Weight change since first recorded weigh-in", "%"),
+            ("trend_7d.kg_week", "Weight trend 7 days", "kg/week"),
+            ("trend_30d.kg_week", "Weight trend 30 days", "kg/week"),
+            ("trend_7d.loss_pct_week", "Weight loss rate 7 days", "%/week"),
+            ("trend_30d.loss_pct_week", "Weight loss rate 30 days", "%/week"),
+            ("days_since_observation", "Days since weigh-in", "d"),
+            ("linear_target_date", "Linear target date estimate", None),
+            ("rapid_loss_flag", "Weight loss threshold status", None),
+        )
+    ])
+
+
+class WeightSummary(SensorEntity):
+    """Descriptive weight indicators, not a veterinary feeding prescription."""
+    _attr_should_poll = True
+
+    def __init__(self, entry, key, label, unit):
+        self.entry = entry
+        self.key = key
+        self._attr_unique_id = f"{entry.entry_id}_weight_{key.replace('.', '_')}"
+        self._attr_name = f"{entry.title} {label}"
+        self._attr_native_unit_of_measurement = unit
+
+    async def async_update(self):
+        result = self.entry.runtime_data.weight.summary(
+            datetime.now(timezone.utc).isoformat(), self.hass.config.time_zone)
+        value = result
+        for part in self.key.split("."):
+            value = value[part]
+        if self.key == "rapid_loss_flag" and value is not None:
+            value = "above_threshold" if value else "within_threshold"
+        self._attr_native_value = value
+        self._attr_extra_state_attributes = {
+            "observation_count": result["observation_count"],
+            "last_observation": result["last_observation"],
+            "loss_limit_pct_week": result["loss_limit_pct_week"],
+            "trend_7d_days": result["trend_7d"]["days"],
+            "trend_30d_days": result["trend_30d"]["days"],
+        }
 
 
 class NutritionSummary(SensorEntity):
