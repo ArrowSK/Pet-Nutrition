@@ -6,6 +6,7 @@ from homeassistant.helpers import selector
 from .const import DOMAIN, CONF_BOWL, CONF_CONSUMED, CONF_DISPENSED, CONF_WEIGHT, CONF_TARGET, CONF_ENERGY
 from .mass import grams
 from .configuration import SOURCE_KEYS, apply_sources, source_errors
+from .advisory import MODES, operating_mode
 
 class PetNutritionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create one independent monitoring profile."""
@@ -79,16 +80,17 @@ class PetNutritionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class PetNutritionOptionsFlow(config_entries.OptionsFlow):
-    """Expose the only supported mode; no actuator or dietary defaults."""
+    """Allow explicit advisory opt-in; no actuator or dietary defaults."""
 
     async def async_step_init(self, user_input=None):
         if user_input is not None:
             return self.async_create_entry(
-                title="", data={**self.config_entry.options, "operating_mode": "observation"}
+                title="", data={**self.config_entry.options,
+                                "operating_mode": operating_mode(user_input)}
             )
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
-                vol.Required("operating_mode", default="observation"): vol.In(["observation"])
+                vol.Required("operating_mode", default=operating_mode(self.config_entry.options)): vol.In(list(MODES))
             }),
         )

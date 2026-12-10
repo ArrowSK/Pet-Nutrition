@@ -38,8 +38,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Observation settings",
-        "description": "Observation is the only supported operating mode. No feeder commands are available.",
+        "title": "Operating mode",
+        "description": "Observation is the default. Advisory provides review guidance only. Neither mode can dispense food or change dietary targets automatically. Controlled feeding is not available.",
         "data": {
           "operating_mode": "Operating mode"
         }

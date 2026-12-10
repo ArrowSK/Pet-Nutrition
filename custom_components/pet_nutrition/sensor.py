@@ -5,6 +5,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_state_change_event
 from .const import CONF_BOWL, CONF_CONSUMED, CONF_DISPENSED
 from .mass import grams
+from .advisory import advisory_status, operating_mode
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -49,6 +50,43 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ("rapid_loss_flag", "Weight loss threshold status", None),
         )
     ])
+
+
+    async_add_entities([
+        AdvisorySummary(entry, "mode", "Operating mode"),
+        AdvisorySummary(entry, "status", "Advisory status"),
+    ])
+
+
+class AdvisorySummary(SensorEntity):
+    """Read-only mode and review guidance; no actuator calls."""
+    _attr_should_poll = True
+
+    def __init__(self, entry, key, label):
+        self.entry = entry
+        self.key = key
+        self._attr_unique_id = f"{entry.entry_id}_advisory_{key}"
+        self._attr_name = f"{entry.title} {label}"
+
+    async def async_update(self):
+        runtime = self.entry.runtime_data
+        options = self.entry.options
+        if operating_mode(options) == "observation":
+            result = advisory_status(options, {}, {})
+        else:
+            tz = self.hass.config.time_zone
+            now = datetime.now(timezone.utc)
+            today = now.astimezone(ZoneInfo(tz)).date().isoformat()
+            result = advisory_status(
+                options, runtime.nutrition.daily(today, tz, runtime.ledger.events),
+                runtime.weight.summary(now.isoformat(), tz),
+                storage_healthy=runtime.active and not runtime.failed,
+            )
+        self._attr_native_value = result[self.key]
+        self._attr_extra_state_attributes = {
+            "reasons": result["reasons"], "review_steps": result["review_steps"],
+            "requires_owner_review": True, "controlled_feeding_available": False,
+        }
 
 
 class WeightSummary(SensorEntity):
