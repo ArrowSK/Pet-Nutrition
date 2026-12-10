@@ -13,15 +13,37 @@
           "target_weight": "Target body weight (kg)",
           "dry_energy_density": "Dry food energy (kcal/100 g)"
         }
+      },
+      "reconfigure": {
+        "title": "Add verified mass counters",
+        "description": "Existing sources are locked to protect historical statistics. Only add independently verified cumulative mass counters. No feeder controls are enabled.",
+        "data": {
+          "consumed_total_entity": "Verified consumed mass counter",
+          "dispensed_total_entity": "Verified dispensed mass counter"
+        }
       }
     },
     "error": {
       "duplicate_sources": "Choose different sources for each measurement.",
       "invalid_mass": "Source must have a valid mass reading and supported unit.",
-      "invalid_counter": "Counter must be marked total_increasing and independently verified."
+      "invalid_counter": "Counter must be marked total_increasing and independently verified.",
+      "source_locked": "Existing sources cannot be replaced in this checkpoint."
     },
     "abort": {
-      "already_configured": "This bowl source is already configured."
+      "already_configured": "This bowl source is already configured.",
+      "sources_configured": "Both optional counters are already configured.",
+      "reconfigure_successful": "Pet Nutrition configuration updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Observation settings",
+        "description": "Observation is the only supported operating mode. No feeder commands are available.",
+        "data": {
+          "operating_mode": "Operating mode"
+        }
+      }
     }
   }
 }
