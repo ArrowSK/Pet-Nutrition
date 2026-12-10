@@ -1,0 +1,7 @@
+# Checkpoint 8 — monitoring safeguards
+
+Repository-only. Local HA persistent notifications are opt-in, disabled by default, and operate in both modes. No external notification destinations or actuator calls. A five-minute evaluation checks storage failure, bowl availability and freshness, stale weigh-ins, explicitly configured weight loss threshold violations and unresolved evidence. Default 30-minute bowl freshness, seven-day weight reminder and 60-minute repeat interval are engineering/reminder settings, not veterinary targets. Options allow changing them. Stable notification IDs prevent drawer flooding; persisted timestamps enforce cooldown across orderly restarts. A crash between delivery and journal save may repeat a notification; stable IDs still replace it. Previously delivered notifications remain until dismissed by the owner; no automatic deletion.
+
+Monitoring sensor exposes active diagnostic count and reasons. Health dashboard includes it when present. Incomplete intake is not a diagnosis of reduced appetite; empty bowl alone does not trigger a medical warning. No feeding actions or dietary changes exist. The weight threshold remains owner-entered. No alerts claim a physiological diagnosis.
+
+Limitations: isolated HA notification API and lifecycle testing pending; no mobile or Telegram delivery; no clinically validated appetite assessment; no guaranteed detection while HA is down. Sensor last-updated time reflects HA reporting, not necessarily fresh hardware measurement. Storage compaction and full release validation remain outstanding.

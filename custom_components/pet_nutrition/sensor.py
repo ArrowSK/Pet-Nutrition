@@ -52,10 +52,27 @@ async def async_setup_entry(hass, entry, async_add_entities):
     ])
 
 
+    async_add_entities([AlertSummary(entry)])
+
     async_add_entities([
         AdvisorySummary(entry, "mode", "Operating mode"),
         AdvisorySummary(entry, "status", "Advisory status"),
     ])
+
+
+class AlertSummary(SensorEntity):
+    """Diagnostic status in both modes; notifications are separately opt-in."""
+    _attr_should_poll = True
+
+    def __init__(self, entry):
+        self.entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_monitoring_alerts"
+        self._attr_name = f"{entry.title} Monitoring alerts"
+
+    async def async_update(self):
+        result = self.entry.runtime_data.alert_status(datetime.now(timezone.utc))
+        self._attr_native_value = len(result["alerts"])
+        self._attr_extra_state_attributes = result
 
 
 class AdvisorySummary(SensorEntity):

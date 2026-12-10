@@ -17,7 +17,8 @@ REQUIRED = {
         "rapid_loss_flag")},
     "advisory_mode": "sensor", "advisory_status": "sensor",
 }
-OPTIONAL = {"consumed_total_entity": "sensor", "dispensed_total_entity": "sensor"}
+OPTIONAL = {"consumed_total_entity": "sensor", "dispensed_total_entity": "sensor",
+            "monitoring_alerts": "sensor"}
 ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 
 
@@ -149,6 +150,8 @@ def build_dashboard(entities, *, title="Pet Nutrition"):
                        ("dispensed_total_entity", "Configured dispensing counter")):
         if key in e:
             health_items.append((key, label))
+    if "monitoring_alerts" in e:
+        health_items.insert(0, ("monitoring_alerts", "Monitoring alerts"))
     health = view("Health", "health", "mdi:heart-pulse",
         section(heading("Review", "mdi:clipboard-check-outline"),
                 tile("advisory_status", "Advisory status", "mdi:clipboard-check-outline"),

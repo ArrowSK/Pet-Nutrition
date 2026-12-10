@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 from homeassistant.helpers.event import async_track_time_interval
 from datetime import timedelta
 from .reporting import csv_report
+from .alerts import AlertJournal, assess, settings
+from homeassistant.components import persistent_notification
+from zoneinfo import ZoneInfo
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.event import async_track_state_change_event
 from .configuration import SOURCE_KEYS
@@ -23,6 +26,8 @@ class ObservationStore:
         self.entry = entry
         self.store = Store(hass, 1, f"pet_nutrition_ledger_{entry.entry_id}")
         self.nutrition_store = Store(hass, 1, f"pet_nutrition_food_{entry.entry_id}")
+        self.alert_store = Store(hass, 1, f"pet_nutrition_alerts_{entry.entry_id}")
+        self.alert_unsubscribe = None
         self.weight_store = Store(hass, 1, f"pet_nutrition_weight_{entry.entry_id}")
         self.lock = asyncio.Lock()
         self.unsubscribe = None
@@ -39,6 +44,7 @@ class ObservationStore:
         self.ledger = Ledger(await self.store.async_load())
         self.nutrition = Nutrition(await self.nutrition_store.async_load())
         self.weight = WeightHistory(await self.weight_store.async_load())
+        self.alert_journal = AlertJournal(await self.alert_store.async_load())
         self.reconciler = Reconciler(
             self.ledger, consumed_source=self.entry.data.get(SOURCE_KEYS[1]))
         self.active = True
@@ -54,6 +60,46 @@ class ObservationStore:
         await self.flush()
         self.flush_unsubscribe = async_track_time_interval(
             self.hass, self.periodic_flush, timedelta(seconds=60))
+        self.alert_unsubscribe = async_track_time_interval(
+            self.hass, self.periodic_alerts, timedelta(minutes=5))
+
+    def alert_status(self, now):
+        tz = self.hass.config.time_zone
+        today = now.astimezone(ZoneInfo(tz)).date().isoformat()
+        return assess(options=self.entry.options, now=now.isoformat(),
+                      bowl=self.ledger.baselines.get("bowl"),
+                      daily=self.nutrition.daily(today, tz, self.ledger.events),
+                      weight=self.weight.summary(now.isoformat(), tz),
+                      storage_healthy=self.active and not self.failed)
+
+    async def periodic_alerts(self, now):
+        async with self.lock:
+            if not self.active:
+                return
+            config = settings(self.entry.options)
+            if not config["notifications"]:
+                return
+            status = self.alert_status(now)
+            alerts = status["alerts"]
+            due = self.alert_journal.due(alerts, now.isoformat(), config["cooldown_minutes"])
+            if not due:
+                return
+            candidate = AlertJournal(self.alert_journal.snapshot())
+            for key in due:
+                # A stable ID replaces the existing local notification instead of
+                # flooding the notification drawer. No external delivery.
+                persistent_notification.async_create(
+                    self.hass, alerts[key]["message"],
+                    title=f"{self.entry.title}: nutrition monitoring",
+                    notification_id=f"pet_nutrition_{self.entry.entry_id}_{key}")
+                candidate.mark(key, now.isoformat())
+            try:
+                await self.alert_store.async_save(candidate.snapshot())
+                self.alert_journal = candidate
+            except Exception:
+                # Avoid repeated delivery attempts in this session if persistence fails.
+                self.alert_journal = candidate
+                _LOGGER.exception("Pet Nutrition alert history could not be saved")
 
     async def periodic_flush(self, now):
         await self.flush()
@@ -125,6 +171,9 @@ class ObservationStore:
 
     async def stop(self):
         self.active = False
+        if self.alert_unsubscribe:
+            self.alert_unsubscribe()
+            self.alert_unsubscribe = None
         if self.flush_unsubscribe:
             self.flush_unsubscribe()
             self.flush_unsubscribe = None

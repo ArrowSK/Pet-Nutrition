@@ -7,6 +7,7 @@ from .const import DOMAIN, CONF_BOWL, CONF_CONSUMED, CONF_DISPENSED, CONF_WEIGHT
 from .mass import grams
 from .configuration import SOURCE_KEYS, apply_sources, source_errors
 from .advisory import MODES, operating_mode
+from .alerts import settings
 
 class PetNutritionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create one independent monitoring profile."""
@@ -86,11 +87,15 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(
                 title="", data={**self.config_entry.options,
-                                "operating_mode": operating_mode(user_input)}
+                                "operating_mode": operating_mode(user_input), **settings(user_input)}
             )
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
-                vol.Required("operating_mode", default=operating_mode(self.config_entry.options)): vol.In(list(MODES))
+                vol.Required("operating_mode", default=operating_mode(self.config_entry.options)): vol.In(list(MODES)),
+                vol.Required("notifications", default=settings(self.config_entry.options)["notifications"]): bool,
+                vol.Required("bowl_stale_minutes", default=settings(self.config_entry.options)["bowl_stale_minutes"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=10080)),
+                vol.Required("weight_stale_days", default=settings(self.config_entry.options)["weight_stale_days"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
+                vol.Required("cooldown_minutes", default=settings(self.config_entry.options)["cooldown_minutes"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=10080))
             }),
         )

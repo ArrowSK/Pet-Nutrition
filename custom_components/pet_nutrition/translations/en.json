@@ -41,7 +41,11 @@
         "title": "Operating mode",
         "description": "Observation is the default. Advisory provides review guidance only. Neither mode can dispense food or change dietary targets automatically. Controlled feeding is not available.",
         "data": {
-          "operating_mode": "Operating mode"
+          "operating_mode": "Operating mode",
+          "notifications": "Local HA notifications (opt-in)",
+          "bowl_stale_minutes": "Bowl reading freshness (minutes)",
+          "weight_stale_days": "Weight reminder interval (days)",
+          "cooldown_minutes": "Repeat notification interval (minutes)"
         }
       }
     }
