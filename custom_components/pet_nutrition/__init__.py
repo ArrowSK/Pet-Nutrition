@@ -2,6 +2,7 @@
 from homeassistant.const import Platform
 from .configuration import migrate_options
 from .observation_store import ObservationStore
+from .nutrition_services import register_services
 
 PLATFORMS = [Platform.SENSOR, Platform.NUMBER]
 
@@ -12,6 +13,7 @@ async def async_setup_entry(hass, entry):
         await runtime.start()
         entry.runtime_data = runtime
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        register_services(hass)
     except Exception:
         await runtime.stop()
         raise

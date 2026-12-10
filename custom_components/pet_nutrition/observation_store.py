@@ -7,6 +7,7 @@ from .configuration import SOURCE_KEYS
 from .ledger import Ledger
 from .mass import grams
 from .reconciliation import Reconciler
+from .nutrition import Nutrition
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -16,6 +17,7 @@ class ObservationStore:
         self.hass = hass
         self.entry = entry
         self.store = Store(hass, 1, f"pet_nutrition_ledger_{entry.entry_id}")
+        self.nutrition_store = Store(hass, 1, f"pet_nutrition_food_{entry.entry_id}")
         self.lock = asyncio.Lock()
         self.unsubscribe = None
         self.tasks = set()
@@ -27,6 +29,7 @@ class ObservationStore:
 
     async def start(self):
         self.ledger = Ledger(await self.store.async_load())
+        self.nutrition = Nutrition(await self.nutrition_store.async_load())
         self.reconciler = Reconciler(
             self.ledger, consumed_source=self.entry.data.get(SOURCE_KEYS[1]))
         self.active = True
@@ -66,6 +69,17 @@ class ObservationStore:
                     self.failed = True
                     _LOGGER.exception("Pet Nutrition ledger save failed; recording suspended")
                     raise
+
+    async def update_nutrition(self, method, data):
+        async with self.lock:
+            if not self.active or self.failed:
+                raise ValueError("Nutrition recording unavailable")
+            if method not in ("add_profile", "log_meal", "set_budget"):
+                raise ValueError("Unsupported nutrition operation")
+            candidate = Nutrition(self.nutrition.snapshot())
+            getattr(candidate, method)(**data)
+            await self.nutrition_store.async_save(candidate.snapshot())
+            self.nutrition = candidate
 
     async def stop(self):
         self.active = False

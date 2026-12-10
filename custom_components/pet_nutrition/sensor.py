@@ -5,6 +5,8 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_state_change_event
 from .const import CONF_BOWL, CONF_CONSUMED, CONF_DISPENSED
 from .mass import grams
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 async def async_setup_entry(hass, entry, async_add_entities):
     """Expose available mass measurements."""
@@ -13,6 +15,53 @@ async def async_setup_entry(hass, entry, async_add_entities):
                    (CONF_DISPENSED, "Dispensed total", SensorStateClass.TOTAL_INCREASING))
     async_add_entities([MassMirror(entry, key, name, state_class)
                         for key, name, state_class in definitions if entry.data.get(key)])
+
+    async_add_entities([
+        NutritionSummary(entry, key, label, unit)
+        for key, label, unit in (
+            ("logged_kcal_subtotal", "Logged calories today", "kcal"),
+            ("budget_kcal", "Approved daily calorie budget", "kcal"),
+            ("budget_less_logged_kcal", "Budget less logged calories (partial)", "kcal"),
+            ("actual_total_kcal", "Actual daily calories", "kcal"),
+            ("actual_remaining_kcal", "Actual remaining calories", "kcal"),
+            ("dry", "Logged dry food today", "g"),
+            ("wet", "Logged wet food today", "g"),
+            ("treat", "Logged treats today", "g"),
+            ("average7", "Logged calorie average 7 days", "kcal"),
+            ("average30", "Logged calorie average 30 days", "kcal"),
+        )
+    ])
+
+
+class NutritionSummary(SensorEntity):
+    """Partial logged intake, explicitly not a complete consumption total."""
+    _attr_should_poll = True
+
+    def __init__(self, entry, key, label, unit):
+        self.entry = entry
+        self.key = key
+        self._attr_unique_id = f"{entry.entry_id}_nutrition_{key}"
+        self._attr_name = f"{entry.title} {label}"
+        self._attr_native_unit_of_measurement = unit
+
+    async def async_update(self):
+        runtime = self.entry.runtime_data
+        tz = self.hass.config.time_zone
+        today = datetime.now(ZoneInfo(tz)).date().isoformat()
+        if self.key in ("average7", "average30"):
+            result = runtime.nutrition.rolling_logged(today, tz, int(self.key[7:]))
+            self._attr_native_value = result["logged_day_average_kcal"]
+            self._attr_extra_state_attributes = result
+        else:
+            result = runtime.nutrition.daily(today, tz, runtime.ledger.events)
+            self._attr_native_value = (result["logged_grams"][self.key]
+                                       if self.key in ("dry", "wet", "treat") else result[self.key])
+            self._attr_extra_state_attributes = {
+                "complete": result["complete"],
+                "device_reported_grams": result["device_reported_grams"],
+                "uncertain_events": result["uncertain_events"],
+            }
+
 
 class MassMirror(SensorEntity):
     """Read-only HA source mirror, normalized to grams."""
