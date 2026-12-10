@@ -29,11 +29,13 @@ class Ledger:
         self.events = []
         self.keys = {}
         self.baselines = {}
+        self.watermarks = {}
         if snapshot is not None:
             if snapshot.get("schema") != 1:
                 raise ValueError("Unsupported ledger schema")
             for event in snapshot["events"]:
                 self.append(**event)
+            self.watermarks = {k: utc_stamp(v) for k, v in snapshot.get("watermarks", {}).items()}
             for role, baseline in snapshot["baselines"].items():
                 if role not in ("bowl", "consumed", "dispensed"):
                     raise ValueError("Invalid baseline role")
@@ -63,5 +65,5 @@ class Ledger:
         return True
 
     def snapshot(self):
-        return {"schema": 1, "events": [dict(e) for e in self.events],
+        return {"schema": 1, "watermarks": dict(self.watermarks), "events": [dict(e) for e in self.events],
                 "baselines": {k: dict(v) for k, v in self.baselines.items()}}

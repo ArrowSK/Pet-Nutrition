@@ -24,6 +24,10 @@ class Reconciler:
         from datetime import datetime
         if key in self.ledger.keys:
             return False
+        watermark = self.ledger.watermarks.get(role)
+        if watermark and datetime.fromisoformat(timestamp) <= datetime.fromisoformat(watermark):
+            return False
+        self.ledger.watermarks[role] = timestamp
         if previous and datetime.fromisoformat(timestamp) <= datetime.fromisoformat(previous["timestamp"]):
             return False
 

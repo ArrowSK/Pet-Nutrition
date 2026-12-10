@@ -56,7 +56,16 @@ class ObservationStore:
         for source in self.sources:
             state = self.hass.states.get(source)
             if state is not None:
-                await self.record(source, state, state.last_updated.isoformat())
+                # Seed only a baseline, never a fresh observation or counter delta.
+                role = self.sources[source]
+                value = grams(state.state, state.attributes.get("unit_of_measurement"))
+                if value is not None and (role == "bowl" or state.attributes.get("state_class") == "total_increasing"):
+                    self.ledger.baselines[role] = {"source": source, "grams": value,
+                                                   "timestamp": state.last_updated.isoformat()}
+        # Do not infer counter changes across downtime: first post-start counter
+        # event re-baselines even if the cached HA state was valid.
+        for role in ("consumed", "dispensed"):
+            self.ledger.baselines.pop(role, None)
         await self.flush()
         self.flush_unsubscribe = async_track_time_interval(
             self.hass, self.periodic_flush, timedelta(seconds=60))
@@ -146,7 +155,11 @@ class ObservationStore:
                 raise ValueError("Unsupported nutrition operation")
             candidate = Nutrition(self.nutrition.snapshot())
             getattr(candidate, method)(**data)
-            await self.nutrition_store.async_save(candidate.snapshot())
+            try:
+                await self.nutrition_store.async_save(candidate.snapshot())
+            except Exception:
+                self.failed = True
+                raise
             self.nutrition = candidate
 
     async def update_weight(self, method, data):
@@ -157,7 +170,11 @@ class ObservationStore:
                 raise ValueError("Unsupported weight operation")
             candidate = WeightHistory(self.weight.snapshot())
             getattr(candidate, method)(**data)
-            await self.weight_store.async_save(candidate.snapshot())
+            try:
+                await self.weight_store.async_save(candidate.snapshot())
+            except Exception:
+                self.failed = True
+                raise
             self.weight = candidate
 
     async def export_daily(self, start, end):

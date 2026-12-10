@@ -83,6 +83,8 @@ def register_services(hass):
                 elif method == "set_loss_limit":
                     await runtime.update_weight(method, data)
                 else:
+                    if method == "log_meal" and datetime.fromisoformat(utc_stamp(data["timestamp"])) > datetime.now(timezone.utc):
+                        raise ValueError("Meal observation cannot be in the future")
                     await runtime.update_nutrition(method, data)
             except ValueError as exc:
                 raise HomeAssistantError(str(exc)) from exc

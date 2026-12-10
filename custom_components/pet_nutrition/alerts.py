@@ -11,7 +11,7 @@ def settings(options):
     result["notifications"] = options.get("notifications") is True
     for key in ("bowl_stale_minutes", "weight_stale_days", "cooldown_minutes"):
         value = options.get(key)
-        if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 10080:
+        if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= (365 if key == "weight_stale_days" else 10080):
             result[key] = value
     return result
 
