@@ -1,17 +1,28 @@
 """Pet Nutrition observation integration."""
 from homeassistant.const import Platform
 from .configuration import migrate_options
+from .observation_store import ObservationStore
 
 PLATFORMS = [Platform.SENSOR, Platform.NUMBER]
 
 async def async_setup_entry(hass, entry):
     """Set up read-only monitoring and manually editable observations."""
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    runtime = ObservationStore(hass, entry)
+    try:
+        await runtime.start()
+        entry.runtime_data = runtime
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    except Exception:
+        await runtime.stop()
+        raise
     return True
 
 async def async_unload_entry(hass, entry):
     """Unload all entities."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.stop()
+    return True
 
 async def async_migrate_entry(hass, entry):
     """Upgrade without changing entry data, identity or entity unique IDs."""
