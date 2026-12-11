@@ -9,6 +9,9 @@ from .configuration import SOURCE_KEYS, apply_sources, source_errors
 from .advisory import MODES, operating_mode
 from .alerts import settings
 from .local_sources import LocalSources
+from .control_config import build_control_draft
+from datetime import datetime, timezone
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 class PetNutritionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create one independent monitoring profile."""
@@ -82,9 +85,61 @@ class PetNutritionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class PetNutritionOptionsFlow(config_entries.OptionsFlow):
-    """Allow explicit advisory opt-in; no actuator or dietary defaults."""
+    """Observation settings and explicitly disarmed control-plan drafts."""
 
     async def async_step_init(self, user_input=None):
+        return self.async_show_menu(step_id="init", menu_options=["observation", "feeding_plan"])
+
+    async def async_step_feeding_plan(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            def target_matches(binding):
+                device = dr.async_get(self.hass).async_get(binding.device_id)
+                if device is None:
+                    return False
+                if binding.target_field == "entity_id":
+                    row = er.async_get(self.hass).async_get(binding.target_value)
+                    return row is not None and row.device_id == binding.device_id and row.disabled_by is None
+                return True
+            try:
+                draft = build_control_draft(user_input,
+                    now=datetime.now(timezone.utc).isoformat(),
+                    action_exists=self.hass.services.has_service,
+                    target_matches=target_matches)
+            except (ValueError, KeyError, TypeError, OverflowError):
+                errors["base"] = "invalid_control_draft"
+            else:
+                return self.async_create_entry(title="", data={**self.config_entry.options,
+                    "control_draft":draft})
+        positive_int = vol.All(int, vol.Range(min=1))
+        positive_mass = vol.All(vol.Coerce(float), vol.Range(min=0.001))
+        return self.async_show_form(step_id="feeding_plan",errors=errors,data_schema=vol.Schema({
+            vol.Required("device_id"): selector.DeviceSelector(),
+            vol.Required("action_kind"): vol.In(["fixed_button","quantity_action"]),
+            vol.Optional("button_entity"): selector.EntitySelector(selector.EntitySelectorConfig(domain="button")),
+            vol.Optional("fixed_portions"): vol.All(int,vol.Range(min=1,max=5)),
+            vol.Optional("quantity_action"): str,
+            vol.Optional("portions_field"): str,
+            vol.Required("action_reviewed"): bool,
+            vol.Required("timezone", default=self.hass.config.time_zone): str,
+            vol.Required("daily_meals"): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Optional("native_limit"): positive_int,
+            vol.Required("fallback_adequate"): bool,
+            vol.Required("offline_test_confirmed"): bool,
+            vol.Required("offline_test_at"): str,
+            vol.Required("offline_test_reference"): str,
+            vol.Required("approval_expires_at"): str,
+            vol.Required("daily_ceiling_portions"): positive_int,
+            vol.Required("max_extra_per_command"): vol.All(int,vol.Range(min=1,max=5)),
+            vol.Required("portion_upper_g"): positive_mass,
+            vol.Required("approved_daily_dry_g"): positive_mass,
+            vol.Required("refill_below_g"): positive_mass,
+            vol.Required("bowl_ceiling_g"): positive_mass,
+            vol.Required("max_evidence_age_seconds"): positive_int,
+        }))
+
+
+    async def async_step_observation(self, user_input=None):
         errors = {}
         if user_input is not None:
             try:
@@ -99,7 +154,7 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
                                 "operating_mode": operating_mode(user_input), **settings(user_input)}
             )
         return self.async_show_form(
-            step_id="init", errors=errors,
+            step_id="observation", errors=errors,
             data_schema=vol.Schema({
                 **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("animal_weight_entity","sensor"),("healthy_entity","binary_sensor"),("native_enabled_entity","binary_sensor"))},
                 vol.Required("operating_mode", default=operating_mode(self.config_entry.options)): vol.In(list(MODES)),

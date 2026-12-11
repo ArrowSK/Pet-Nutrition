@@ -25,8 +25,10 @@ def canonical_schedule(snapshot):
         raise ValueError("Device timezone unknown")
     ZoneInfo(tz)
     limit = snapshot.get("scheduled_limit")
-    if type(limit) is not int or limit <= 0:
-        raise ValueError("Native bowl limit unknown")
+    # Some feeders expose no native limit. Preserve unknown explicitly;
+    # this does not verify bowl-full protection or authorize dispensing.
+    if limit is not None and (type(limit) is not int or limit <= 0):
+        raise ValueError("Invalid native bowl limit")
     rows = snapshot.get("slots")
     if not isinstance(rows, list) or not rows:
         raise ValueError("Native schedule missing")
@@ -100,6 +102,8 @@ def verify_fallback(snapshot, approval, plan, now):
         approved = datetime.fromisoformat(utc_stamp(approval.approved_at))
     except (ValueError, TypeError, KeyError, AttributeError):
         return result("native_schedule_unverified")
+    if canonical["scheduled_limit"] is None:
+        return result("native_schedule_unverified", fingerprint, baseline)
     if snapshot.get("device_id") != approval.device_id:
         return result("device_mismatch")
     if approved > current or not 0 <= (current-stamp).total_seconds() <= plan.max_evidence_age_seconds:
