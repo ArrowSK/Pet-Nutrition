@@ -83,6 +83,11 @@ class ControlRuntime:
         """Hard release gate: cannot arm through HA in this development build."""
         return False
 
+    async def disarm(self):
+        async with self.lock:
+            if self.scheduler is not None:
+                await self.scheduler.disarm()
+
     async def periodic(self, now):
         async with self.lock:
             if not self.active:
