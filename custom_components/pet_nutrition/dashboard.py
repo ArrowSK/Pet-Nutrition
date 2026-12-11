@@ -57,7 +57,7 @@ def validate_entities(entities):
         seen.add(value)
 
 
-def build_dashboard(entities, *, title="Pet Nutrition"):
+def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=False):
     validate_entities(entities)
     e = entities
 
@@ -178,4 +178,33 @@ def build_dashboard(entities, *, title="Pet Nutrition"):
                 note("To set an approved budget, use Pet Nutrition: Set owner-approved daily calorie budget. Enter the local date and approved kcal. No amount is suggested automatically."),
                 nav("Back to nutrition", "nutrition", "mdi:arrow-left")))
     logging["subview"] = True
-    return {"title": title, "views": [overview, nutrition, weight, health, settings, logging]}
+    views = [overview, nutrition, weight, health, settings, logging]
+    if include_control_preview:
+        control = view("Controlled Feeding", "controlled-feeding", "mdi:bowl-mix-outline",
+            section(heading("Control status", "mdi:shield-check-outline"),
+                    note("**Development preview · not connected**\\n\\nSupplemental dispensing is unavailable. The independent feeder schedule is not changed by this dashboard."),
+                    tile("bowl_entity", "Current bowl mass", "mdi:bowl-mix-outline"),
+                    tile("advisory_mode", "Current integration mode", "mdi:eye-outline"),
+                    note("**Native fallback:** not verified here.\\n\\n**Arming:** unavailable. No feeding command is exposed."),
+                    nav("Feeding setup", "feeding-setup", "mdi:cog-outline")),
+            section(heading("Daily allocation", "mdi:chart-donut"),
+                    note("Native baseline: unknown\\n\\nApproved daily ceiling: unknown\\n\\nSupplemental allowance: unknown\\n\\nNo numerical defaults are assigned."),
+                    heading("Command history", "mdi:history"),
+                    note("The controlled-feeding journal is not connected. No command history or physical delivery can be inferred."),
+                    nav("Safety and notifications", "feeding-safety", "mdi:shield-alert-outline")))
+        setup = view("Feeding setup", "feeding-setup", "mdi:cog-outline",
+            section(heading("Approved feeding plan", "mdi:target"),
+                    note("The future configuration requires explicit feeder identity, approved daily dry-food ceiling, independent baseline portions, measured portion upper mass, refill threshold and bowl capacity. No values are inferred."),
+                    heading("Independent fallback", "mdi:calendar-clock"),
+                    note("Verify native Scheduled mode, daily meals, timezone, bowl protection and offline execution. Record approval against the exact schedule. The integration does not edit the native schedule."),
+                    note("Configuration and arming controls are unavailable until runtime validation is complete."),
+                    nav("Back to Controlled Feeding", "controlled-feeding", "mdi:arrow-left")))
+        safety = view("Feeding safety", "feeding-safety", "mdi:shield-alert-outline",
+            section(heading("Safety and recovery", "mdi:shield-check-outline"),
+                    note("Uncertain commands block further supplemental feeding. Verify physical delivery independently; never retry automatically. Restart requires explicit rearming."),
+                    heading("Notification destinations", "mdi:bell-outline"),
+                    note("Local HA, Companion App and Telegram are planned opt-in destinations. Independent watchdog delivery requires a separate process. No destination is configured by this preview."),
+                    nav("Back to Controlled Feeding", "controlled-feeding", "mdi:arrow-left")))
+        setup["subview"] = safety["subview"] = True
+        views.extend([control, setup, safety])
+    return {"title": title, "views": views}

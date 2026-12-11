@@ -1,0 +1,7 @@
+# Controlled feeding configuration workflow
+
+Adds a native options menu with existing observation/advisory settings and a separate controlled feeding draft form. Owner selects a feeder device and fixed-quantity button or explicitly named quantity action. Button ownership is checked against HA registry; action existence is checked. For a quantity action, the device must exist, but actual service schema, semantics and device-specific target support remain unverified. Saving a draft does not invoke any service, instantiate the control runtime or arm feeding. A future release must validate exact schema and action semantics before enabling it.
+
+The owner enters the independent daily schedule manually, confirms offline testing and nutritional adequacy, supplies approval expiration and explicit mass/portion limits. No vendor readback required to save a declaration. Feeders without a native limit setting can now save a draft with unknown limit; the old live verification path remains fail-closed. Existing observation data/history remain untouched. No default nutritional quantities. No automatic schedule edits.
+
+The draft is saved in entry options, not yet linked to the active scheduler. Arming remains disabled. No physical commands or live HA access. Seven synthetic draft tests added. Native form rendering, configuration flow lifecycle and target version compatibility still require isolated testing.

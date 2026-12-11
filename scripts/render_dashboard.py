@@ -17,11 +17,13 @@ def main():
     parser.add_argument("--entry-id", required=True)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--title", default="Pet Nutrition")
+    parser.add_argument("--control-preview", action="store_true", help="Include read-only controlled-feeding development views")
     args = parser.parse_args()
     source = json.loads(args.registry.read_text(encoding="utf-8"))
     rows = source if isinstance(source, list) else source["data"]["entities"]
     dashboard = module.build_dashboard(
-        module.resolve_entities(rows, args.entry_id), title=args.title)
+        module.resolve_entities(rows, args.entry_id), title=args.title,
+        include_control_preview=args.control_preview)
     # JSON is a YAML-compatible serialization; no third-party dependency.
     # Exclusive creation prevents accidental overwrite of an existing dashboard.
     with args.output.open("x", encoding="utf-8") as handle:

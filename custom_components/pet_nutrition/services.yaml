@@ -170,3 +170,20 @@ export_daily_csv:
       required: true
       selector:
         date:
+
+arm_control:
+  name: Request controlled feeding arming
+  description: Administrator request. Blocked until independent evidence and release validation are established.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:
+disarm_control:
+  name: Disarm controlled feeding
+  description: Stop supplemental control without changing the independent native schedule.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:

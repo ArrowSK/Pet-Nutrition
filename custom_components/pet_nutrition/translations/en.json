@@ -38,6 +38,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "Pet Nutrition settings",
+        "menu_options": {
+          "observation": "Observation and advisory",
+          "feeding_plan": "Controlled feeding plan (draft only)"
+        }
+      },
+      "observation": {
         "title": "Operating mode",
         "description": "Observation is the default. Advisory provides review guidance only. Neither mode can dispense food or change dietary targets automatically. Controlled feeding is not available.",
         "data": {
@@ -45,9 +52,44 @@
           "notifications": "Local HA notifications (opt-in)",
           "bowl_stale_minutes": "Bowl reading freshness (minutes)",
           "weight_stale_days": "Weight reminder interval (days)",
-          "cooldown_minutes": "Repeat notification interval (minutes)"
+          "cooldown_minutes": "Repeat notification interval (minutes)",
+          "animal_weight_entity": "Animal weight sensor (optional)",
+          "healthy_entity": "Feeder healthy status (on means healthy)",
+          "native_enabled_entity": "Native schedule enabled status (on means enabled)"
+        }
+      },
+      "feeding_plan": {
+        "title": "Controlled feeding plan — disarmed draft",
+        "description": "No physical action is executed. Enter daily native meals one per line as HH:MM portions (for example 08:00 1). Use offset-aware ISO timestamps. Select a verified fixed button or a quantity action and its quantity field; leave the unused fields blank. All nutrition quantities must be explicitly approved. Saving does not arm control.",
+        "data": {
+          "device_id": "Feeder device",
+          "action_kind": "Dispensing action type",
+          "button_entity": "Fixed-quantity button",
+          "fixed_portions": "Fixed portions per button press",
+          "quantity_action": "Quantity action (domain.action)",
+          "portions_field": "Quantity parameter name",
+          "action_reviewed": "I verified the action and target semantics",
+          "timezone": "Feeder timezone",
+          "daily_meals": "Native daily meals",
+          "native_limit": "Native limit setting (if available)",
+          "fallback_adequate": "Independent baseline is approved and adequate",
+          "offline_test_confirmed": "Independent feeding tested offline",
+          "offline_test_at": "Offline test timestamp",
+          "offline_test_reference": "Offline test evidence reference",
+          "approval_expires_at": "Approval expiry timestamp",
+          "daily_ceiling_portions": "Daily portion ceiling",
+          "max_extra_per_command": "Maximum additional portions per command",
+          "portion_upper_g": "Measured conservative upper mass per portion (g)",
+          "approved_daily_dry_g": "Approved daily dry-food ceiling (g)",
+          "refill_below_g": "Refill threshold (g)",
+          "bowl_ceiling_g": "Bowl capacity limit (g)",
+          "max_evidence_age_seconds": "Maximum evidence age (seconds)"
         }
       }
+    },
+    "error": {
+      "invalid_local_mapping": "Select distinct entities of the correct type.",
+      "invalid_control_draft": "Invalid or incomplete feeding plan, fallback approval, or action binding. Check all values."
     }
   }
 }
