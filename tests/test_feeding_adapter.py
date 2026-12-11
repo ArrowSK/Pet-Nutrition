@@ -15,7 +15,7 @@ m = importlib.import_module(package.__name__ + ".feeding_adapter")
 class AdapterTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.calls = []
-        self.binding = m.AtomicBinding("synthetic-device")
+        self.binding = m.AtomicBinding("synthetic-device","test_feeder","dispense")
         self.response = {"device_id": "synthetic-device", "portions": 2,
                          "status": "acknowledged"}
         async def invoke(domain, service, data):
@@ -27,7 +27,7 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_exact_atomic_payload(self):
         self.assertTrue(await self.adapter(2))
-        self.assertEqual(self.calls, [("catlink", "fresh2_dispense_portions",
+        self.assertEqual(self.calls, [("test_feeder", "dispense",
                                       {"device_id": "synthetic-device", "portions": 2})])
 
     async def test_unavailable_never_calls(self):
@@ -42,7 +42,7 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls, [])
 
     async def test_wrong_acknowledgment(self):
-        for response in (None, True, {"status": "confirmed"},
+        for response in (None, False, {"status": "confirmed"},
                          {**self.response, "device_id": "other"},
                          {**self.response, "portions": 3}):
             self.response = response
@@ -75,3 +75,14 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
     def test_legacy_or_arbitrary_action_rejected(self):
         with self.assertRaises(ValueError):
             m.AtomicBinding("synthetic-device", domain="button", service="press")
+
+
+    async def test_fixed_button(self):
+        self.adapter.binding=m.AtomicBinding("synthetic-device","button","press",
+            target_field="entity_id",target_value="button.synthetic_feed",fixed_portions=1)
+        self.response=True
+        self.assertTrue(await self.adapter(1))
+        self.assertEqual(self.calls,[("button","press",{"entity_id":"button.synthetic_feed"})])
+        with self.assertRaises(ValueError):
+            await self.adapter(2)
+        self.assertEqual(len(self.calls),1)

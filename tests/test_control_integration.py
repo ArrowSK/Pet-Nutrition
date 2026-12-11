@@ -36,14 +36,14 @@ class IntegratedFailures(unittest.IsolatedAsyncioTestCase):
         self.outcome = "ack"
         self.fail_after_command = False
         self.bowl = 5
-        self.adapter = a.AtomicDispensingAdapter(a.AtomicBinding("synthetic"),
+        self.adapter = a.AtomicDispensingAdapter(a.AtomicBinding("synthetic","test_feeder","dispense"),
             available=lambda *args: self.available, invoke=self.invoke,
             timeout_seconds=1, ownership_lock=asyncio.Lock())
         self.scheduler = self.make()
         await self.scheduler.configure(self.plan,self.approval)
 
     async def invoke(self, domain, service, data):
-        self.assertEqual((domain,service),("catlink","fresh2_dispense_portions"))
+        self.assertEqual((domain,service),("test_feeder","dispense"))
         self.assertTrue(any(row["status"]=="reserved" for row in self.saved["journal"]["records"].values()))
         self.calls.append(copy.deepcopy(data))
         if self.outcome=="timeout":

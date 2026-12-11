@@ -1,7 +1,7 @@
 """HA lifecycle bridge for controlled-feeding development.
 
 Production arming is deliberately unavailable until independent accounting,
-CATLINK readback and hardware gates are implemented and verified. Existing
+local entity evidence and hardware gates are implemented and verified. Existing
 observation entries never create a control runtime implicitly.
 """
 import asyncio
