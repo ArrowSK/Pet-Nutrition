@@ -8,6 +8,7 @@ from .mass import grams
 from .configuration import SOURCE_KEYS, apply_sources, source_errors
 from .advisory import MODES, operating_mode
 from .alerts import settings
+from .local_sources import LocalSources
 
 class PetNutritionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create one independent monitoring profile."""
@@ -84,14 +85,23 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
     """Allow explicit advisory opt-in; no actuator or dietary defaults."""
 
     async def async_step_init(self, user_input=None):
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(
+            try:
+                LocalSources(**{k: self.config_entry.data.get(k) for k in SOURCE_KEYS},
+                    **{k: user_input.get(k) for k in ("animal_weight_entity", "healthy_entity", "native_enabled_entity")})
+            except ValueError:
+                errors["base"] = "invalid_local_mapping"
+            if not errors:
+                return self.async_create_entry(
                 title="", data={**self.config_entry.options,
+                                **{k: user_input.get(k) for k in ("animal_weight_entity", "healthy_entity", "native_enabled_entity")},
                                 "operating_mode": operating_mode(user_input), **settings(user_input)}
             )
         return self.async_show_form(
-            step_id="init",
+            step_id="init", errors=errors,
             data_schema=vol.Schema({
+                **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("animal_weight_entity","sensor"),("healthy_entity","binary_sensor"),("native_enabled_entity","binary_sensor"))},
                 vol.Required("operating_mode", default=operating_mode(self.config_entry.options)): vol.In(list(MODES)),
                 vol.Required("notifications", default=settings(self.config_entry.options)["notifications"]): bool,
                 vol.Required("bowl_stale_minutes", default=settings(self.config_entry.options)["bowl_stale_minutes"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=10080)),

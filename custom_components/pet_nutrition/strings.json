@@ -45,9 +45,15 @@
           "notifications": "Local HA notifications (opt-in)",
           "bowl_stale_minutes": "Bowl reading freshness (minutes)",
           "weight_stale_days": "Weight reminder interval (days)",
-          "cooldown_minutes": "Repeat notification interval (minutes)"
+          "cooldown_minutes": "Repeat notification interval (minutes)",
+          "animal_weight_entity": "Animal weight sensor (optional)",
+          "healthy_entity": "Feeder healthy status (on means healthy)",
+          "native_enabled_entity": "Native schedule enabled status (on means enabled)"
         }
       }
+    },
+    "error": {
+      "invalid_local_mapping": "Select distinct entities of the correct type."
     }
   }
 }
