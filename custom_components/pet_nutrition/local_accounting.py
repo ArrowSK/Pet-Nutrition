@@ -25,6 +25,11 @@ class LocalAccounting:
         import copy
         self.days=copy.deepcopy(data["days"])
         self.last=copy.deepcopy(data["last"])
+        self.watermarks={k:utc_stamp(v) for k,v in data.get("watermarks",{}).items()}
+        for role,row in self.last.items():
+            stamp=utc_stamp(row["timestamp"])
+            if role not in self.watermarks or datetime.fromisoformat(stamp)>datetime.fromisoformat(self.watermarks[role]):
+                self.watermarks[role]=stamp
         for row in self.days.values():
             if any(not valid_mass(row[k]) for k in ("bowl_increase_g","bowl_decrease_g","dispensed_reported_g","consumed_reported_g")):
                 raise ValueError("Invalid accounting totals")
@@ -43,8 +48,9 @@ class LocalAccounting:
         current=datetime.fromisoformat(stamp)
         day=current.astimezone(self.zone).date().isoformat()
         prev=self.last.get(role)
-        if prev and current<=datetime.fromisoformat(prev["timestamp"]):
+        if role in self.watermarks and current<=datetime.fromisoformat(self.watermarks[role]):
             return False
+        self.watermarks[role]=stamp
         row=self.days.setdefault(day,{"bowl_increase_g":0,"bowl_decrease_g":0,
             "dispensed_reported_g":0,"consumed_reported_g":0,"gaps":0,"samples":0})
         if not valid_mass(value):
@@ -56,7 +62,7 @@ class LocalAccounting:
             row["gaps"]+=1
         else:
             before=datetime.fromisoformat(prev["timestamp"])
-            if before.astimezone(self.zone).date().isoformat()!=day or (current-before).total_seconds()>self.max:
+            if before.astimezone(self.zone).date().isoformat()!=day or (current-before).total_seconds()>self.max_gap:
                 row["gaps"]+=1
             elif role=="bowl":
                 movement=bowl_movement(prev["grams"],value,noise_g=self.noise)
@@ -78,4 +84,5 @@ class LocalAccounting:
     def snapshot(self):
         import copy
         return {"schema":1,"source_id":self.source_id,"timezone":self.timezone,
-            "days":copy.deepcopy(self.days),"last":copy.deepcopy(self.last)}
+            "days":copy.deepcopy(self.days),"last":copy.deepcopy(self.last),
+            "watermarks":dict(self.watermarks)}

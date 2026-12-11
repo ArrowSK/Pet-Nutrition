@@ -25,6 +25,11 @@ async def test_observation_lifecycle(isolated_pet_nutrition):
     hass.states.async_set("sensor.synthetic_bowl", "40", {"unit_of_measurement": "g"})
     await hass.async_block_till_done()
     assert not any(e["kind"].startswith("consumed") for e in runtime.ledger.events)
+    hass.states.async_set("sensor.synthetic_bowl", "30", {"unit_of_measurement": "g"})
+    await hass.async_block_till_done()
+    summary = runtime.local_accounting_summary(datetime.now(timezone.utc))
+    assert summary["bowl_decrease_g"] == 10
+    assert summary["accounting_complete"] is False
     await hass.services.async_call(DOMAIN, "add_food_profile", {
         "entry_id": entry.entry_id, "profile_id": "test", "name": "Synthetic",
         "food_type": "wet", "kcal_per_100g": 80}, blocking=True)
@@ -39,4 +44,5 @@ async def test_observation_lifecycle(isolated_pet_nutrition):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.runtime_data.nutrition.meals["test"]["grams"] == 50
+    assert entry.runtime_data.local_accounting_summary(datetime.now(timezone.utc))["bowl_decrease_g"] == 10
     assert await hass.config_entries.async_unload(entry.entry_id)

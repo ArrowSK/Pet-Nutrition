@@ -52,12 +52,27 @@ async def async_setup_entry(hass, entry, async_add_entities):
     ])
 
 
-    async_add_entities([AlertSummary(entry)])
+    async_add_entities([AlertSummary(entry), LocalAccountingSummary(entry)])
 
     async_add_entities([
         AdvisorySummary(entry, "mode", "Operating mode"),
         AdvisorySummary(entry, "status", "Advisory status"),
     ])
+
+
+class LocalAccountingSummary(SensorEntity):
+    """Read-only partial local food movement accounting."""
+    _attr_should_poll = True
+
+    def __init__(self, entry):
+        self.entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_local_accounting"
+        self._attr_name = f"{entry.title} Local food accounting"
+
+    async def async_update(self):
+        result = self.entry.runtime_data.local_accounting_summary(datetime.now(timezone.utc))
+        self._attr_native_value = result["quality"]
+        self._attr_extra_state_attributes = result
 
 
 class AlertSummary(SensorEntity):

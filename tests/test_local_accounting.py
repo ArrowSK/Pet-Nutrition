@@ -29,3 +29,19 @@ class Tests(unittest.TestCase):
         a.observe("dispensed",100,"2026-01-02T12:00:00+00:00")
         a.observe("dispensed",0,"2026-01-02T12:01:00+00:00")
         self.assertEqual(a.summary("2026-01-02")["dispensed_reported_g"],0)
+
+
+    def test_old_sample_after_gap_and_restart_rejected(self):
+        a=self.make()
+        a.observe("bowl",10,"2026-01-02T12:00:00+00:00")
+        a.observe("bowl",None,"2026-01-02T12:02:00+00:00")
+        b=self.make(a.snapshot())
+        self.assertFalse(b.observe("bowl",20,"2026-01-02T12:01:00+00:00"))
+        self.assertTrue(b.observe("bowl",30,"2026-01-02T12:03:00+00:00"))
+        self.assertEqual(b.summary("2026-01-02")["bowl_increase_g"],0)
+
+    def test_long_gap_no_delta(self):
+        a=self.make()
+        a.observe("bowl",10,"2026-01-02T12:00:00+00:00")
+        a.observe("bowl",30,"2026-01-02T12:10:00+00:00")
+        self.assertEqual(a.summary("2026-01-02")["bowl_increase_g"],0)

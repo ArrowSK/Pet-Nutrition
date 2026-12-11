@@ -12,6 +12,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.event import async_track_state_change_event
 from .configuration import SOURCE_KEYS
 from .ledger import Ledger
+from .local_accounting import LocalAccounting
+from homeassistant.core import callback
+import hashlib
+import json
 from .mass import grams
 from .reconciliation import Reconciler
 from .nutrition import Nutrition
@@ -36,12 +40,26 @@ class ObservationStore:
         self.tasks = set()
         self.active = False
         self.failed = False
+        self.local_accounting = None
+        self.local_accounting_error = None
         self.sources = {entry.data[k]: role for k, role in
                         zip(SOURCE_KEYS, ("bowl", "consumed", "dispensed"))
                         if entry.data.get(k)}
 
     async def start(self):
-        self.ledger = Ledger(await self.store.async_load())
+        saved = await self.store.async_load()
+        self.ledger = Ledger(saved)
+        # Store derived accounting in the same snapshot as its source ledger.
+        # The source binding and timezone are part of its identity; never mix series.
+        identity = hashlib.sha256(json.dumps(self.sources, sort_keys=True).encode()).hexdigest()
+        try:
+            self.local_accounting = LocalAccounting(source_id=identity,
+                timezone=self.hass.config.time_zone, max_gap_seconds=900, noise_g=2.0,
+                snapshot=saved.get("local_accounting") if saved else None)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            self.local_accounting_error = "stored_accounting_unavailable"
+            _LOGGER.warning("Local accounting unavailable; preserving existing observation ledger")
+        self._retained_accounting = saved.get("local_accounting") if saved else None
         self.nutrition = Nutrition(await self.nutrition_store.async_load())
         self.weight = WeightHistory(await self.weight_store.async_load())
         self.alert_journal = AlertJournal(await self.alert_store.async_load())
@@ -118,13 +136,19 @@ class ObservationStore:
             if not self.dirty or self.failed:
                 return
             try:
-                await self.store.async_save(self.ledger.snapshot())
+                snapshot = self.ledger.snapshot()
+                if self.local_accounting is not None:
+                    snapshot["local_accounting"] = self.local_accounting.snapshot()
+                elif self._retained_accounting is not None:
+                    snapshot["local_accounting"] = self._retained_accounting
+                await self.store.async_save(snapshot)
                 self.dirty = False
             except Exception:
                 self.failed = True
                 _LOGGER.exception("Pet Nutrition ledger save failed; recording suspended")
                 raise
 
+    @callback
     def changed(self, event):
         if not self.active or self.failed:
             return
@@ -146,6 +170,16 @@ class ObservationStore:
                     value = grams(state.state, state.attributes.get("unit_of_measurement"))
             if self.reconciler.observe(role, source, value, timestamp):
                 self.dirty = True
+                if self.local_accounting is not None:
+                    self.local_accounting.observe(role, value, timestamp)
+
+    def local_accounting_summary(self, now):
+        if self.local_accounting is None or self.failed:
+            return {"quality": "unknown", "accounting_complete": False,
+                    "actual_consumed_g": None, "total_additions_upper_g": None,
+                    "reason": self.local_accounting_error or "storage_unavailable"}
+        day = now.astimezone(ZoneInfo(self.local_accounting.timezone)).date().isoformat()
+        return self.local_accounting.summary(day)
 
     async def update_nutrition(self, method, data):
         async with self.lock:
