@@ -1,5 +1,6 @@
 """Pet Nutrition observation integration."""
 from homeassistant.const import Platform
+from .sidebar import attach_dashboard
 from .configuration import migrate_options
 from .observation_store import ObservationStore
 from .nutrition_services import register_services
@@ -16,6 +17,7 @@ async def async_setup_entry(hass, entry):
         entry.runtime_data = runtime
         await start_control(hass, entry, runtime)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        attach_dashboard(hass, entry)
         register_services(hass)
         register_control_services(hass)
         entry.async_on_unload(entry.add_update_listener(_reload_options))

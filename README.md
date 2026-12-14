@@ -22,7 +22,7 @@ Requires Home Assistant **2026.8.0 or newer** and a calibrated bowl mass sensor.
 4. Enter the pet’s name, current and target weight in kg, and the dry food’s energy density in kcal per 100 g. Select the bowl mass sensor.
 5. Leave the optional consumption and dispensing counters blank unless you have verified that they report cumulative mass with the state class `total_increasing`.
 
-Already downloaded a development build? Choose **0.2.0** in the download or redownload dialog to switch to the tagged version. Keep your existing configuration entry.
+Already downloaded a development build? Choose **0.2.1** in the download or redownload dialog to switch to the tagged version. Keep your existing configuration entry.
 
 For manual installation, copy the folder `custom_components/pet_nutrition` from the [release source archive](https://github.com/ArrowSK/Pet-Nutrition/releases/latest) into the Home Assistant configuration directory under `custom_components/`, then follow steps 2–5 starting with the restart.
 
@@ -41,9 +41,11 @@ A drop in bowl mass can reflect eating, spillage or cleaning. Device reports sta
 
 ## Dashboard
 
-The optional dashboard has five views — **Overview**, **Nutrition**, **Weight**, **Health** and **Settings**. It uses native Home Assistant cards. Installation creates entities but does not add a sidebar dashboard automatically.
+Version 0.2.1 adds **Pet Nutrition · [pet name]** to the sidebar when the integration loads. Existing profiles get the dashboard after updating and restarting Home Assistant. Keep the existing entry. No registry export or manual dashboard setup is required.
 
-To generate a dashboard from your actual entity IDs, follow the [dashboard instructions](docs/guide.md#dashboard). CSV history is independent of Recorder retention. Dashboard history graphs use Recorder.
+The five tabs are **Overview**, **Nutrition**, **Weight**, **Health** and **Settings**. Food logging instructions open in a separate subview. Dashboard graphs use Recorder. CSV history is independent of Recorder retention.
+
+You can edit cards in Home Assistant. Saved layouts take precedence over generated defaults. See the [dashboard guide](docs/guide.md#dashboard) for details.
 
 ## Operating modes
 

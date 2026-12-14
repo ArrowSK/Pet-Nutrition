@@ -1,4 +1,4 @@
-# Pet Nutrition 0.2.0
+# Pet Nutrition 0.2.1
 
 This guide covers monitoring and advisory use. Supervised feeding is experimental.
 No live feeder or unattended operation has been certified. Use observation first.
@@ -6,7 +6,15 @@ Back up the existing configuration and history before upgrading.
 
 ## Dashboard
 
-Use the full release source on a computer with Python 3.11 or later. HACS installs the integration only. Use a private, read-only copy of the Home Assistant entity registry or a JSON array containing the registry rows for this profile. Keep the registry local. Never edit the original.
+The integration registers one native Lovelace sidebar dashboard per loaded pet profile. After updating from 0.2.0, restart Home Assistant. Existing profiles are discovered automatically. For a pet named Luna the default URL is `/pet-nutrition-luna/overview`. If that route is occupied the integration appends the entry ID to the dashboard path. Existing dashboards are left alone.
+
+The dashboard is visible to household users with sidebar access. You can hide it in your sidebar preferences. The integration owns the sidebar name and route. Home Assistant stores your card and view edits separately for each entry. Unloading the entry removes the runtime panel and keeps its edits for the next load. Keep the same entry when upgrading.
+
+Generated layouts resolve current entity IDs at setup. After you save a custom layout, it remains yours to maintain, including any renamed entity references. If the panel is missing, check sidebar visibility, enabled Pet Nutrition entities and integration logs. Dashboard errors do not stop monitoring.
+
+### Optional offline copy
+
+For a separate manual copy only, use the full release source on a computer with Python 3.11 or later. HACS installs the integration only. Use a private, read-only copy of the Home Assistant entity registry or a JSON array containing the registry rows for this profile. Keep the registry local. Never edit the original.
 
 From the source root, substitute the actual configuration entry ID and run
 

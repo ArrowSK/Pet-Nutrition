@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1 — 2026-12-14
+
+- Add a native sidebar dashboard automatically for new and existing pet profiles.
+- Resolve entity IDs from the registry and keep navigation inside each pet’s dashboard.
+- Preserve edited layouts across restarts and avoid replacing existing dashboards.
+- Keep feeding mode, feeder schedules, notification settings and history unchanged.
+
+Update and restart Home Assistant. No manual import or profile recreation is needed.
+
 ## 0.2.0 — 2026-12-14
 
 First versioned GitHub release for Home Assistant and HACS.

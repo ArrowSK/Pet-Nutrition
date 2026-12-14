@@ -15,7 +15,7 @@ async def run(root):
     hass.config.skip_pip = True
     try:
         assert await bootstrap.async_from_config_dict(
-            {"homeassistant": {"time_zone": "Europe/Budapest"}}, hass
+            {"homeassistant": {"time_zone": "Europe/Budapest"}, "lovelace": {}}, hass
         )
         await hass.async_start()
         hass.states.async_set("sensor.test_bowl", "50", {"unit_of_measurement": "g"})
@@ -63,6 +63,17 @@ async def run(root):
             "nutrition_dry_equivalent_g" in entities and "local_accounting" in entities
         )
         assert len(build_dashboard(entities)["views"]) == 6
+        from homeassistant.components.lovelace.const import LOVELACE_DATA
+        from homeassistant.components import frontend
+
+        path = "pet-nutrition-synthetic"
+        dashboards = hass.data[LOVELACE_DATA].dashboards
+        assert frontend.async_panel_exists(hass, path)
+        panel = dashboards[path]
+        config = await panel.async_load(False)
+        assert len(config["views"]) == 6 and await panel.async_json(False)
+        assert panel.config["show_in_sidebar"]
+        await panel.async_save({**config, "title": "Owner edit"})
         flow = await hass.config_entries.options.async_init(entry.entry_id)
         assert flow["type"] == "menu", flow
         form = await hass.config_entries.options.async_configure(
@@ -71,7 +82,11 @@ async def run(root):
         assert form["type"] == "form", form
         hass.config_entries.options.async_abort(form["flow_id"])
         assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert dashboards[path] is not panel
+        assert (await dashboards[path].async_load(False))["title"] == "Owner edit"
         assert await hass.config_entries.async_unload(entry.entry_id)
+        assert path not in dashboards and not frontend.async_panel_exists(hass, path)
         print("HA", version("homeassistant"), "lifecycle passed")
     finally:
         await hass.async_stop(force=True)
