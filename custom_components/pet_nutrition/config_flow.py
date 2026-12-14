@@ -155,13 +155,14 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
                                 **{k: user_input.get(k) for k in ("animal_weight_entity", "healthy_entity", "native_enabled_entity")},
                                 "notify_entity": user_input.get("notify_entity"),
                                 "coverage_entity": user_input.get("coverage_entity"),
+                                "meal_event_entity": user_input.get("meal_event_entity"),
                                 "operating_mode": operating_mode(user_input), **settings(user_input)}
             )
         return self.async_show_form(
             step_id="observation", errors=errors,
             data_schema=vol.Schema({
                 **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("animal_weight_entity","sensor"),("healthy_entity","binary_sensor"),("native_enabled_entity","binary_sensor"))},
-                **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("notify_entity","notify"),("coverage_entity","sensor"))},
+                **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("notify_entity","notify"),("coverage_entity","sensor"),("meal_event_entity","sensor"))},
                 vol.Required("operating_mode", default=operating_mode(self.config_entry.options)): vol.In(list(MODES)),
                 vol.Required("notifications", default=settings(self.config_entry.options)["notifications"]): bool,
                 vol.Required("bowl_stale_minutes", default=settings(self.config_entry.options)["bowl_stale_minutes"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=10080)),

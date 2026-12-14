@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-14
+
+- Discover attributed eating events, recover available Recorder history and export reported meals separately.
+- Show estimated dry calories, a subtotal with overlap protection and the latest reported meal.
+- Log wet food and treats from Nutrition. Preserve the existing five views and saved edits.
+- Explain missing measurements and distinguish weight references from dated weigh-ins.
+
+Update and restart Home Assistant. Keep the existing pet entry and operating mode.
+
 ## 0.2.1 — 2026-12-14
 
 - Add a native sidebar dashboard automatically for new and existing pet profiles.

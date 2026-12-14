@@ -57,7 +57,8 @@
           "healthy_entity": "Feeder healthy status (on means healthy)",
           "native_enabled_entity": "Native schedule enabled status (on means enabled)",
           "notify_entity": "Optional HA notification destination",
-          "coverage_entity": "Independent verified accounting and schedule sensor"
+          "coverage_entity": "Independent verified accounting and schedule sensor",
+          "meal_event_entity": "Meal event sensor (optional, auto-detected on the feeder)"
         }
       },
       "feeding_plan": {

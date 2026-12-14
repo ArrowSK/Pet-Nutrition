@@ -55,6 +55,14 @@ class Nutrition:
             raise ValueError("Conflicting meal ID")
         self.meals[meal_id] = record
 
+    def quick_meal(self, *, kind, amount, density, meal_id, timestamp):
+        if kind not in ("wet","treat") or not positive(amount) or not positive(density):
+            raise ValueError("Enter the food quantity and energy density")
+        profile_id=f"diary_{kind}_{float(density)}"
+        self.add_profile(profile_id=profile_id,name=f"{kind.title()} food {density} kcal/100 g",
+                        food_type=kind,kcal_per_100g=density)
+        self.log_meal(meal_id=meal_id,profile_id=profile_id,grams=amount,timestamp=timestamp)
+
     def set_budget(self, day, kcal):
         day = date.fromisoformat(day).isoformat()
         if kcal is None:

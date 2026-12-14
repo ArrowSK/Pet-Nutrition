@@ -35,7 +35,12 @@ async def test_supervised(isolated_pet_nutrition, scenario):
     async def press(call):
         calls.append(call.data["entity_id"])
 
+    # Load the native button platform before replacing its transport with the test double.
+    from homeassistant.setup import async_setup_component
+    assert await async_setup_component(hass,"button",{})
     hass.services.async_register("button", "press", press)
+
+
     entry = MockConfigEntry(
         domain="pet_nutrition",
         title="Synthetic",

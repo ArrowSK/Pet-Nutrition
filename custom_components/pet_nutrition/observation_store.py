@@ -13,6 +13,7 @@ from .persistence import Store
 from homeassistant.helpers.event import async_track_state_change_event
 from .configuration import SOURCE_KEYS
 from .ledger import Ledger
+from .sources import Observations
 from .history import History
 from .local_accounting import LocalAccounting
 from homeassistant.core import callback
@@ -35,6 +36,9 @@ class ObservationStore:
         self.alert_store = Store(hass, 1, f"pet_nutrition_alerts_{entry.entry_id}")
         self.alert_unsubscribe = None
         self.weight_store = Store(hass, 1, f"pet_nutrition_weight_{entry.entry_id}")
+        self.reports=Observations(hass,entry)
+        self.diary={}
+        self.diary_lock=asyncio.Lock()
         self.lock = asyncio.Lock()
         self.notify_lock = asyncio.Lock()
         self.unsubscribe = None
@@ -308,7 +312,7 @@ class ObservationStore:
         async with self.lock:
             if not self.active or self.failed:
                 raise ValueError("Nutrition recording unavailable")
-            if method not in ("add_profile", "log_meal", "set_budget", "correct_meal"):
+            if method not in ("add_profile", "log_meal", "set_budget", "correct_meal", "quick_meal"):
                 raise ValueError("Unsupported nutrition operation")
             candidate = Nutrition(self.nutrition.snapshot())
             getattr(candidate, method)(**data)
@@ -318,6 +322,7 @@ class ObservationStore:
                 self.failed = True
                 raise
             self.nutrition = candidate
+            self.reports.refresh()
 
     async def update_weight(self, method, data):
         async with self.lock:
@@ -348,10 +353,12 @@ class ObservationStore:
             start,
             end,
             self.hass.config.time_zone,
+            self.reports.days,
         )
 
     async def stop(self):
         self.active = False
+        await self.reports.stop()
         if self.alert_unsubscribe:
             self.alert_unsubscribe()
             self.alert_unsubscribe = None

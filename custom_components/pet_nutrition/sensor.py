@@ -12,6 +12,12 @@ from zoneinfo import ZoneInfo
 
 async def async_setup_entry(hass, entry, async_add_entities):
     """Expose available mass measurements."""
+    async_add_entities([ReportedSummary(entry,*fields) for fields in (
+        ("profile_kg","Reference weight","kg"),("difference_kg","Reference difference to target","kg"),
+        ("reported_g","Feeder reported eaten today","g"),("events","Reported meals today",None),
+        ("reported_dry_kcal","Estimated dry energy today","kcal"),
+        ("combined_estimate_kcal","Estimated meal subtotal today","kcal"),
+        ("status","Meal event data",None))])
     definitions = ((CONF_BOWL, "Bowl mass", SensorStateClass.MEASUREMENT),
                    (CONF_CONSUMED, "Consumed total", SensorStateClass.TOTAL_INCREASING),
                    (CONF_DISPENSED, "Dispensed total", SensorStateClass.TOTAL_INCREASING))
@@ -172,7 +178,17 @@ class WeightSummary(SensorEntity):
         }
 
 
-class NutritionSummary(SensorEntity):
+class RefreshOnMeal(SensorEntity):
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        from homeassistant.helpers.dispatcher import async_dispatcher_connect
+        @callback
+        def refresh():
+            self.async_schedule_update_ha_state(True)
+        self.async_on_remove(async_dispatcher_connect(self.hass,"pet_nutrition_meals_"+self.entry.entry_id,refresh))
+
+
+class NutritionSummary(RefreshOnMeal):
     """Partial logged intake, explicitly not a complete consumption total."""
     _attr_should_poll = True
 
@@ -243,3 +259,30 @@ class MassMirror(SensorEntity):
     def _changed(self, event):
         self._read()
         self.async_write_ha_state()
+
+
+class ReportedSummary(RefreshOnMeal):
+    """Separate device observations from manual intake and safety calculations."""
+    _attr_should_poll=True
+    def __init__(self,entry,key,label,unit):
+        self.entry,self.key=entry,key
+        self._attr_unique_id=f"{entry.entry_id}_reported_{key}"
+        self._attr_name=f"{entry.title} {label}"
+        self._attr_native_unit_of_measurement=unit
+
+    async def async_update(self):
+        runtime=self.entry.runtime_data
+        data=runtime.reports.summary(runtime)
+        if self.key in ("profile_kg","difference_kg"):
+            measured=runtime.weight.latest()
+            value=measured["kg"] if measured else data["profile_kg"] or self.entry.data.get("initial_weight")
+            origin="measured" if measured else "device_profile" if data["profile_kg"] else "configured"
+            target=runtime.weight.target_kg or self.entry.data.get("target_weight")
+            self._attr_native_value=value if self.key=="profile_kg" else round(value-target,3) if target and value else None
+            self._attr_extra_state_attributes={"source":origin,"weight_entity":data["weight_source"]}
+        elif self.key=="status":
+            self._attr_native_value=data["history_status"]
+            self._attr_extra_state_attributes=data
+        else:
+            self._attr_native_value=data[self.key]
+            self._attr_extra_state_attributes={"complete":False,"source":data["event_source"]}

@@ -17,7 +17,10 @@ REQUIRED = {
         "rapid_loss_flag")},
     "advisory_mode": "sensor", "advisory_status": "sensor",
 }
-OPTIONAL = {"consumed_total_entity": "sensor", "dispensed_total_entity": "sensor",
+OPTIONAL = {
+            **{"reported_"+key:"sensor" for key in ("profile_kg","difference_kg","reported_g","events","reported_dry_kcal","combined_estimate_kcal","status")},
+            **{kind+"_"+field:"number" for kind in ("wet","treat") for field in ("grams","density")},
+            "log_wet":"button","log_treat":"button","consumed_total_entity": "sensor", "dispensed_total_entity": "sensor",
             "monitoring_alerts": "sensor", "local_accounting": "sensor",
             "nutrition_dry_equivalent_g": "sensor", "control_status": "sensor"}
 ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
@@ -65,22 +68,50 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
     def heading(text, icon):
         return {"type": "heading", "heading": text, "icon": icon}
 
+    def optional(key):
+        return key.startswith(("nutrition_", "weight_", "reported_"))
+
+    def known(key):
+        return {"condition": "state", "entity": e[key], "state_not": ["unknown", "unavailable"]}
+
+    def when_any(*keys):
+        return [{"condition": "or", "conditions": [known(key) for key in keys]}]
+
     def tile(key, name, icon):
-        return {"type": "tile", "entity": e[key], "name": name, "icon": icon,
+        card = {"type": "tile", "entity": e[key], "name": name, "icon": icon,
                 "tap_action": {"action": "more-info"},
                 "icon_tap_action": {"action": "more-info"},
                 "grid_options": {"columns": 6, "rows": 1}}
+        if optional(key):
+            card["visibility"] = [known(key)]
+        return card
 
     def details(title, *items):
-        return {"type": "entities", "title": title, "show_header_toggle": False,
-                "entities": [{"entity": e[key], "name": label} for key, label in items]}
+        rows = []
+        for key, label in items:
+            row = {"entity": e[key], "name": label}
+            if optional(key):
+                row = {"type": "conditional", "conditions": [known(key)], "row": row}
+            rows.append(row)
+        card = {"type": "entities", "title": title, "show_header_toggle": False,
+                "entities": rows}
+        if all(optional(key) for key, _ in items):
+            card["visibility"] = when_any(*(key for key, _ in items))
+        return card
 
     def note(content):
         return {"type": "markdown", "content": content}
 
+    def missing(key, content):
+        return {**note(content), "visibility": [
+            {"condition": "state", "entity": e[key], "state": "unknown"}]}
+
     def history(title, key, hours):
-        return {"type": "history-graph", "title": title, "hours_to_show": hours,
+        card = {"type": "history-graph", "title": title, "hours_to_show": hours,
                 "entities": [e[key]]}
+        if optional(key):
+            card["visibility"] = [known("nutrition_average7" if key == "nutrition_logged_kcal_subtotal" else key)]
+        return card
 
     def section(*cards):
         return {"type": "grid", "cards": list(cards)}
@@ -95,48 +126,96 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
                 "tap_action": {"action": "navigate", "navigation_path": path},
                 "grid_options": {"columns": 6, "rows": 2}}
 
+    def meal_summary():
+        if "reported_status" not in e:
+            return []
+        return [note("""{% set src = '@SOURCE@' %}
+{% set t = state_attr(src,'last_event') %}
+{% if states(src) in ['read_error','storage_error','unavailable'] %}
+**Meal records unavailable.** Check the integration logs before using totals.
+{% elif states(src)=='source_unavailable' %}
+**Meal sensor unavailable.** Any totals shown cover previously saved reports only.
+{% elif t %}
+**Last reported meal** · {{ as_timestamp(t) | timestamp_custom('%H:%M', true) }} · {{ state_attr(src,'last_grams') }} g{% if state_attr(src,'last_duration_s') is not none %} · {{ state_attr(src,'last_duration_s') }} s{% endif %}
+
+{% if state_attr(src,'manual_dry_overlap') %}Manual dry food may overlap with feeder events. The two totals are shown separately.{% else %}The estimate uses the configured dry-food energy density. It includes logged wet food and treats. Coverage may be incomplete.{% endif %}
+{% elif states(src)=='select_source' %}
+Choose a meal event sensor in integration options. Bowl changes alone cannot establish intake.
+{% else %}
+No matching meal events recorded today. Check the source in Health if meals are missing.
+{% endif %}""".replace("@SOURCE@",e["reported_status"]))]
+
+    def weight_cards():
+        if "reported_profile_kg" in e:
+            return [{**tile("reported_profile_kg","Profile weight","mdi:scale"),
+                     "visibility":[known("reported_profile_kg"),{"condition":"state","entity":e["weight_current_kg"],"state":"unknown"}]},
+                    tile("weight_current_kg","Last measured","mdi:scale")]
+        return [tile("weight_current_kg","Last measured","mdi:scale")]
+
+    def log_cards():
+        cards=[]
+        for kind,name in (("wet","Wet food"),("treat","Treats")):
+            if all(k in e for k in (kind+"_grams",kind+"_density","log_"+kind)):
+                cards.append({"type":"entities","title":name,"show_header_toggle":False,
+                    "entities":[{"entity":e[kind+"_density"],"name":"Label energy per 100 g"},
+                                {"entity":e[kind+"_grams"],"name":"Amount eaten"},
+                                {"entity":e["log_"+kind],"name":"Save "+name.lower(),"action_name":"Log now"}]})
+        return cards
+
     overview = view("Overview", "overview", "mdi:paw",
         section(heading("Today", "mdi:calendar-today"),
-                tile("nutrition_logged_kcal_subtotal", "Logged intake", "mdi:food-apple-outline"),
-                tile("nutrition_budget_kcal", "Approved budget", "mdi:target"),
                 tile("bowl_entity", "Food in bowl", "mdi:bowl-mix-outline"),
                 tile("advisory_mode", "Mode", "mdi:eye-outline"),
-                note("Logged intake is partial. Unknown readings are not zero. Food in the bowl is not proof of consumption.")),
+                *[tile(k,name,icon) for k,name,icon in (
+                    ("reported_reported_g","Reported eaten","mdi:food"),
+                    ("reported_events","Meals reported","mdi:counter"),
+                    ("reported_combined_estimate_kcal","Estimated subtotal","mdi:fire")) if k in e],
+                tile("nutrition_logged_kcal_subtotal", "Manual subtotal", "mdi:food-apple-outline"),
+                tile("nutrition_budget_kcal", "Approved budget", "mdi:target"),
+                *meal_summary()),
         section(heading("Weight", "mdi:scale"),
-                tile("weight_current_kg", "Last measured", "mdi:scale"),
+                *weight_cards(),
                 tile("target_weight", "Target", "mdi:target"),
+                *([tile("reported_difference_kg","Above target (+) / below (−)","mdi:scale-balance")] if "reported_difference_kg" in e else []),
+                missing("weight_current_kg","Profile weight has no weigh-in date. Record the next measurement in Weight to start tracking progress."),
                 tile("weight_progress_pct", "Progress", "mdi:chart-line"),
                 tile("weight_days_since_observation", "Days since weigh-in", "mdi:calendar-clock"),
                 nav("Log or review food", "nutrition", "mdi:food-apple"),
                 nav("Record weight", "weight", "mdi:scale"),
                 tile("advisory_status", "Review status", "mdi:clipboard-check-outline")))
     nutrition = view("Nutrition", "nutrition", "mdi:food-apple-outline",
-        section(heading("Logged food today", "mdi:food"),
+        section(heading("Food today", "mdi:food"),
+                *[tile(k,name,icon) for k,name,icon in (
+                    ("reported_reported_g","Reported dry food","mdi:grain"),
+                    ("reported_reported_dry_kcal","Estimated dry energy","mdi:fire")) if k in e],
+                heading("Manual diary", "mdi:book-open-outline"),
                 tile("nutrition_dry", "Dry food", "mdi:grain"),
                 tile("nutrition_wet", "Wet food", "mdi:food"),
                 tile("nutrition_treat", "Treats", "mdi:cookie-outline"),
                 tile("nutrition_logged_kcal_subtotal", "Logged calories", "mdi:fire"),
-                note("Record actual food consumed, not the amount offered. Unlogged meals are not counted."),
-                nav("Food logging instructions", "logging", "mdi:plus-circle-outline")),
+                missing("nutrition_logged_kcal_subtotal", "No manual entries today. Record wet food and treats below. Avoid duplicating dry food reported by the feeder."),
+                nav("Log food and treats", "logging", "mdi:plus-circle-outline")),
         section(heading("Budget and trends", "mdi:chart-line"),
-                *([tile("nutrition_dry_equivalent_g", "Partial dry equivalent", "mdi:calculator"),
-                   note("This converts the logged calorie balance to grams. Unlogged intake is unknown. Do not use this value as a serving.")]
+                missing("nutrition_budget_kcal", "No budget set for today. You can still log meals and track calories."),
+                *([tile("nutrition_dry_equivalent_g", "Manual balance equivalent", "mdi:calculator"),
+                   {**note("Dry equivalent converts the partial calorie balance to grams. It is not a serving size."), "visibility": [known("nutrition_dry_equivalent_g")]}]
                    if "nutrition_dry_equivalent_g" in e else []),
                 details("Daily accounting",
                         ("nutrition_budget_kcal", "Approved budget"),
-                        ("nutrition_budget_less_logged_kcal", "Budget less logged (partial)"),
+                        ("nutrition_budget_less_logged_kcal", "Budget less manual entries"),
                         ("nutrition_actual_total_kcal", "Actual intake"),
                         ("nutrition_actual_remaining_kcal", "Actual remaining")),
                 details("Logged-day averages", ("nutrition_average7", "7 days"),
                         ("nutrition_average30", "30 days")),
-                history("Logged intake over time · Recorder history", "nutrition_logged_kcal_subtotal", 168)))
+                history("Manually logged calories · Recorder history", "nutrition_logged_kcal_subtotal", 168)))
     weight = view("Weight", "weight", "mdi:scale",
         section(heading("Weigh-in", "mdi:scale"),
-                tile("weight_current_kg", "Last measured", "mdi:scale"),
+                *weight_cards(),
                 tile("target_weight", "Target", "mdi:target"),
                 details("Record a measured weight", ("initial_weight", "Enter weight (kg)")),
-                note("Enter a new value only after an actual weigh-in. A restored number is not a new measurement.")),
+                missing("weight_current_kg", "The profile weight has no measurement date. Record the next weigh-in above to start the chart.")),
         section(heading("Progress and trends", "mdi:chart-line"),
+                missing("weight_trend_7d_kg_week", "A weekly trend needs measurements on three days spanning at least four days within the last week."),
                 history("Measured weight · Recorder history", "weight_current_kg", 720),
                 details("Progress", ("weight_remaining_kg", "Difference to target"),
                         ("weight_progress_pct", "Progress since first weigh-in"),
@@ -158,12 +237,14 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
                        ("control_status", "Supervised feeding")):
         if key in e:
             health_items.append((key, label))
+    if "reported_status" in e:
+        health_items.append(("reported_status","Meal data source"))
     if "monitoring_alerts" in e:
         health_items.insert(0, ("monitoring_alerts", "Monitoring alerts"))
     health = view("Health", "health", "mdi:heart-pulse",
         section(heading("Review", "mdi:clipboard-check-outline"),
                 tile("advisory_status", "Advisory status", "mdi:clipboard-check-outline"),
-                note("Open Advisory status for review reasons. Missing information is not reassurance."),
+                note("Check the bowl reading and open any monitoring alerts for details."),
                 details("Data quality", *health_items)),
         section(heading("Feeder evidence", "mdi:bowl-mix-outline"),
                 history("Bowl mass · not consumption", "bowl_entity", 24),
@@ -172,7 +253,7 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
         section(heading("Nutrition plan", "mdi:target"),
                 details("Owner-entered settings", ("target_weight", "Target weight"),
                         ("dry_energy_density", "Dry energy density")),
-                note("The legacy energy-density setting does not automatically alter historical food profiles or calorie totals."),
+                note("Dry energy density is used for feeder estimates. Existing manual meal records keep the density used when logged."),
                 tile("advisory_mode", "Operating mode", "mdi:eye-outline"),
                 note("Change operating mode in the integration options. Arming is separate and requires an administrator.")),
         section(heading("Food records", "mdi:food-apple-outline"),
@@ -180,6 +261,8 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
                 note("Food profiles, approved budgets and weight thresholds are entered through Pet Nutrition actions. No default dietary targets are assigned.")))
     logging = view("Food logging", "logging", "mdi:plus-circle-outline",
         section(heading("Record actual consumption", "mdi:food"),
+                *([note("Enter kcal per 100 g from the label, then grams eaten. Save once. Grams reset after saving. The label value is retained until changed. These buttons only record meals."), *log_cards()] if log_cards() else []),
+                heading("Other foods and dated entries","mdi:calendar-clock"),
                 note("**1.** In Home Assistant Developer tools → Actions, select Pet Nutrition: Add immutable food profile. Enter the label energy density.\n\n"
                      "**2.** Select Pet Nutrition: Log food actually consumed. Choose the correct pet entry and profile ID; enter measured grams, a unique meal ID and an ISO timestamp with offset.\n\n"
                      "**3.** Review the Nutrition view. Duplicate identical meal IDs are ignored; conflicting records are rejected."),

@@ -7,7 +7,7 @@ from .nutrition_services import register_services
 from .control_entry import start_control, stop_control
 from .control_services import register_control_services
 
-PLATFORMS = [Platform.SENSOR, Platform.NUMBER]
+PLATFORMS = [Platform.SENSOR, Platform.NUMBER, Platform.BUTTON]
 
 async def async_setup_entry(hass, entry):
     """Set up read-only monitoring and manually editable observations."""
@@ -17,6 +17,7 @@ async def async_setup_entry(hass, entry):
         entry.runtime_data = runtime
         await start_control(hass, entry, runtime)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        runtime.reports.start()
         attach_dashboard(hass, entry)
         register_services(hass)
         register_control_services(hass)

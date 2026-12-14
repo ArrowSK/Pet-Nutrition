@@ -1,12 +1,22 @@
-# Pet Nutrition 0.2.1
+# Pet Nutrition 0.3.0
 
 This guide covers monitoring and advisory use. Supervised feeding is experimental.
 No live feeder or unattended operation has been certified. Use observation first.
 Back up the existing configuration and history before upgrading.
 
+## Meal sources
+
+Pet Nutrition looks for a unique event sensor on the bowl device and a separate kg weight sensor on a device named for the pet under the same integration entry. Select sensors in integration options if discovery is ambiguous. A profile weight or configured initial weight provides a reference until the first dated weigh-in. Only dated measurements contribute to trends.
+
+A supported log contains identified, timestamped CATLINK EAT events with matching pet names and explicit grams, or a `meal_events` list with `type: meal`, stable id, pet, timestamp with offset, grams and optional duration_s. Dispensing, unlabelled counters and bowl changes cannot supply meals. Check **Health** for source status. On startup, the integration checks up to 30 days of available Recorder snapshots and listens for live updates. Recorder exclusions, short retention and offline periods can leave gaps. Saved reports are deduplicated by event type and ID per local day and retained for approximately 400 days. Source edits and deletions do not revise saved events.
+
+Estimates assume all attributed feeder meals are dry food at the current configured energy density. **Nutrition → Log food and treats** records a manual meal now. Enter the label kcal per 100 g and amount eaten in grams. Saving clears the amount and keeps the label value. These controls are shared across users. Check both fields before saving. For older meals use the dated action.
+
+The estimated subtotal adds manual wet food and treats to feeder estimates. Logging dry food on the same day suppresses that combined figure to avoid overlap. Manual totals and budget calculations stay separate from feeder estimates. Reports alone never authorise feeding. CSV exports include reported grams, event counts and duration.
+
 ## Dashboard
 
-The integration registers one native Lovelace sidebar dashboard per loaded pet profile. After updating from 0.2.0, restart Home Assistant. Existing profiles are discovered automatically. For a pet named Luna the default URL is `/pet-nutrition-luna/overview`. If that route is occupied the integration appends the entry ID to the dashboard path. Existing dashboards are left alone.
+The integration registers one native Lovelace sidebar dashboard per loaded pet profile. After updating, restart Home Assistant. Existing profiles are discovered automatically. For a pet named Luna the default URL is `/pet-nutrition-luna/overview`. If that route is occupied the integration appends the entry ID to the dashboard path. Existing dashboards are left alone.
 
 The dashboard is visible to household users with sidebar access. You can hide it in your sidebar preferences. The integration owns the sidebar name and route. Home Assistant stores your card and view edits separately for each entry. Unloading the entry removes the runtime panel and keeps its edits for the next load. Keep the same entry when upgrading.
 
