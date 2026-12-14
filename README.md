@@ -1,130 +1,60 @@
 # Pet Nutrition
 
-<p align="center">
-  <img src="assets/banner.svg" alt="Pet Nutrition — observation-first nutrition and weight tracking for Home Assistant" width="100%">
-</p>
+![Pet Nutrition for Home Assistant](assets/banner.svg)
 
-**Understand your pet’s nutrition, monitor weight trends and make informed feeding decisions — in Home Assistant.**
+[![GitHub release](https://img.shields.io/github/v/release/ArrowSK/Pet-Nutrition?label=Release)](https://github.com/ArrowSK/Pet-Nutrition/releases/latest)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8.0%2B-18BCF2)](https://www.home-assistant.io/)
+[![HACS custom repository](https://img.shields.io/badge/HACS-Custom%20repository-41BDF5)](https://github.com/ArrowSK/Pet-Nutrition)
 
-Pet Nutrition is a local, observation-first custom integration designed for long-term nutritional monitoring. It brings feeder measurements, manually recorded meals, body weight and owner-approved targets into one place, with optional supervised control.
+Track meals, bowl weight and body weight in Home Assistant. Pet Nutrition stores history locally and works with compatible Home Assistant sensors from any manufacturer. Each pet has a separate profile.
 
-![Platform: Home Assistant](https://img.shields.io/badge/Home%20Assistant-Custom%20integration-18BCF2?logo=homeassistant&logoColor=white)
-![Processing: Local](https://img.shields.io/badge/Processing-Local-64748b)
-![Status: Development](https://img.shields.io/badge/Status-Development%20preview-orange)
-![Feeding control: Supervised](https://img.shields.io/badge/Feeding%20control-Supervised-64748b)
+**Observation is the default.** Adding a pet does not dispense food or change the feeder schedule.
 
-[Features](#features) · [Dashboard](#dashboard) · [Compatibility](#compatibility) · [Getting started](#getting-started) · [Development](#development)
+[Release notes](https://github.com/ArrowSK/Pet-Nutrition/releases/latest) · [User guide](docs/guide.md) · [Report an issue](https://github.com/ArrowSK/Pet-Nutrition/issues)
 
-> [!IMPORTANT]
-> **0.2.0rc1 · Evaluation only.** Observation is the default. An administrator can explicitly authorise a single real fixed-button action in Supervised mode with independent evidence. Review the [control contract and limitations](docs/release-candidate.md) before testing.
+## Installation
 
-## Features
+Requires Home Assistant **2026.8.0 or newer** and a calibrated bowl mass sensor. No additional cloud account is required by Pet Nutrition. Your feeder integration may still use the cloud.
 
-| Nutrition | Weight management | Monitoring |
-| :--- | :--- | :--- |
-| Dry food, wet food and treats | Dated weigh-ins | Bowl mass and sensor freshness |
-| Food-specific energy profiles | 7- and 30-day trends | Data-quality diagnostics |
-| Owner-approved calorie budgets | Progress towards a target | Opt-in local HA notifications |
-| Auditable meal corrections | Configurable loss-rate threshold | Persistent alert cooldown |
-| Daily CSV reports | Descriptive target-date estimate | Observation, Advisory and Supervised modes |
+1. In HACS or Marketplace, open **Custom repositories** and add `https://github.com/ArrowSK/Pet-Nutrition` under **Integration**. Skip this step if Pet Nutrition is already listed.
+2. Open **Pet Nutrition**, download the latest release and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration** and search for **Pet Nutrition**.
+4. Enter the pet’s name, current and target weight in kg, and the dry food’s energy density in kcal per 100 g. Select the bowl mass sensor.
+5. Leave the optional consumption and dispensing counters blank unless you have verified that they report cumulative mass with the state class `total_increasing`.
 
-Historical records are stored locally, independently of Home Assistant Recorder retention. Reports support up to 400 calendar days per export, including a full year. Missing measurements remain unknown rather than being converted to zero.
+Already downloaded a development build? Choose **0.2.0** in the download or redownload dialog to switch to the tagged version. Keep your existing configuration entry.
+
+For manual installation, copy the folder `custom_components/pet_nutrition` from the [release source archive](https://github.com/ArrowSK/Pet-Nutrition/releases/latest) into the Home Assistant configuration directory under `custom_components/`, then follow steps 2–5 starting with the restart.
+
+## Daily use
+
+| Task | Where to start |
+| --- | --- |
+| Check the bowl | Open the bowl mass and local food accounting sensors. |
+| Log a meal | In **Developer tools → Actions**, run **Pet Nutrition → Add immutable food profile** once per food, then **Log food actually consumed** for each meal. |
+| Review calories | Set a daily budget and review the logged subtotal. Dry food, wet food and treats are tracked separately. |
+| Weigh your pet | Record a dated measurement to update the 7-day and 30-day trends. The initial setting does not create a weigh-in. |
+| Export history | Run **Export daily nutrition CSV** for up to 400 calendar days at a time. |
+| Enable alerts | Open the integration options. Choose local notifications and, optionally, a Home Assistant notification entity. |
+
+A drop in bowl mass can reflect eating, spillage or cleaning. Device reports stay separate from logged calories. Missing intake remains unknown. The dry-food equivalent of a partial calorie balance is not a serving recommendation.
 
 ## Dashboard
 
-Five dedicated views organise everyday information separately from configuration and diagnostics. The dashboard uses native Home Assistant Sections, tiles, charts and detail dialogs, without custom frontend dependencies.
+The optional dashboard has five views — **Overview**, **Nutrition**, **Weight**, **Health** and **Settings**. It uses native Home Assistant cards. Installation creates entities but does not add a sidebar dashboard automatically.
 
-| View | Purpose |
-| :--- | :--- |
-| **Overview** | Today's logged intake, approved budget, bowl mass and weight progress. |
-| **Nutrition** | Food categories, calorie accounting, logged-day averages and food logging instructions. |
-| **Weight** | Manual weigh-ins, target weight, historical measurements and trends. |
-| **Health** | Data quality, unresolved feeder evidence and monitoring alerts. |
-| **Settings** | Nutrition parameters, operating mode and configuration guidance. |
-
-<details>
-<summary><strong>Dashboard generation and entity mapping</strong></summary>
-
-The new dashboard builder resolves entity IDs from config-entry and unique-ID identities instead of guessing names. It supports renamed entities and multiple pet profiles.
-
-For isolated development, use a synthetic or explicitly supplied registry export:
-
-```bash
-python scripts/render_dashboard.py --registry entities.json --entry-id YOUR_ENTRY_ID --output pet-nutrition.yaml
-```
-
-The generator works offline, refuses to overwrite an existing output and does not install a dashboard. The existing [observation example](dashboards/observation.yaml) remains available.
-
-The design follows Apple HIG-inspired clarity and Material-inspired grouping and hierarchy. Actual visual rendering, accessibility and navigation are still awaiting isolated frontend validation. Food logging currently uses native HA action forms rather than an embedded meal composer.
-
-</details>
+To generate a dashboard from your actual entity IDs, follow the [dashboard instructions](docs/guide.md#dashboard). CSV history is independent of Recorder retention. Dashboard history graphs use Recorder.
 
 ## Operating modes
 
-| Mode | Behaviour |
-| :--- | :--- |
-| **Observation** · default | Record measurements, display trends and review data quality. |
-| **Advisory** · opt-in | Identify missing records and conditions requiring owner review. No quantitative feeding prescription. |
-| **Supervised** · opt-in | One administrator-confirmed attempt, with independent verification, durable reservation and manual reconciliation. |
+- **Observation** records measurements and shows data quality.
+- **Advisory** highlights missing records and weight trends for review. It cannot dispense food.
+- **Supervised feeding is experimental.** An administrator can authorise one real fixed-button action if independent coverage and schedule checks pass. Standard bowl and feeder counters alone cannot satisfy these checks. Physical delivery and unattended operation have not been validated. Read the [control requirements](docs/guide.md#control-contract) before enabling this mode.
 
-Notification delivery is optional through the local drawer and a selected HA notify entity. No mode modifies native schedules or changes calorie targets.
+Pet Nutrition never modifies the feeder’s native schedule. If you choose an external notification destination, it may receive the profile title and warning text.
 
-## Compatibility
+## Support
 
-Pet Nutrition accepts a calibrated bowl-mass sensor and, optionally, independently validated cumulative mass counters. Each pet is configured through a separate integration entry.
+Include the Pet Nutrition version, Home Assistant version and relevant redacted logs when [opening an issue](https://github.com/ArrowSK/Pet-Nutrition/issues). Keep registry exports and personal data private.
 
-### CATLINK
-
-The companion [CATLINK integration](https://github.com/ArrowSK/catlink) can provide feeder measurements. A compatible calibrated bowl-mass source can be used without a reliable consumption counter.
-
-| Evidence | Interpretation |
-| :--- | :--- |
-| Bowl mass | Food currently measured in the tray |
-| Dispensing counter | Device-reported dispensed mass |
-| Consumption counter | Device-reported mass; independent verification required |
-| Owner-recorded meal | Explicitly logged consumption |
-| Missing or unreconciled measurements | Unknown, not zero |
-
-A reduction in bowl mass is not proof of eating. Spillage, cleaning and manual removal can produce the same change. Device reports and manually logged calories remain separate to avoid double counting.
-
-Pet Nutrition uses Home Assistant entities. It has no CATLINK API dependency. Ordinary CATLINK measurements alone cannot authorise dispensing.
-
-## Getting started
-
-> [!WARNING]
-> The current branch is intended for isolated development and testing only. Follow the [release gates](docs/release-candidate.md) before considering installation or an upgrade.
-
-Once a version has been validated and approved for deployment, the intended setup is:
-
-1. Add this repository as a custom **Integration** repository in HACS, or use the reviewed component under `custom_components/pet_nutrition`.
-2. Add **Pet Nutrition** in Home Assistant's Devices & services.
-3. Select a calibrated bowl-mass sensor. Leave optional counters unconfigured unless their cumulative mass semantics have been independently verified.
-4. Enter measured body weight, target weight and food energy density using owner-approved parameters.
-5. Begin in Observation mode, configure food profiles and review the quality of recorded data.
-
-No dietary target or calorie budget is automatically prescribed. Body weight is manually recorded; automatic scale integration is not yet implemented.
-
-## Development
-
-The standalone test suite covers mass normalization, configuration migration helpers, reconciliation, nutrition accounting, weight trends, advisory safeguards, dashboard mapping, reporting and alerts.
-
-```bash
-python -m compileall -q custom_components
-python -m unittest discover -s tests -v
-```
-
-The isolated workflow runs synthetic lifecycle and control tests. The [target Core smoke test](scripts/ha_smoke.py) uses a temporary configuration. The year simulation processes 105,120 synthetic readings and checks retained counts, local dates and mass conservation. It is not a Raspberry Pi endurance benchmark.
-
-### Documentation
-
-Read the [current candidate guide](docs/release-candidate.md) for storage, permissions, independent evidence, supervised control, testing and rollback. Other checkpoint documents describe earlier development stages.
-
-## Safety and privacy
-
-Records are processed locally. A configured notification service may forward the profile title and warning text externally. Keep notifications local if that is unsuitable. Unattended operation, physical delivery and browser rendering have not been verified. This integration cannot establish actual appetite from feeder measurements.
-
-Use measured data and veterinary guidance when planning dietary changes.
-
----
-
-Developed for Home Assistant by [ArrowSK](https://github.com/ArrowSK). Report issues and suggestions through [GitHub Issues](https://github.com/ArrowSK/Pet-Nutrition/issues).
+[Changelog](CHANGELOG.md) · [Storage and recovery](docs/guide.md#data-and-recovery) · [Validation](docs/guide.md#alerts-and-validation)
