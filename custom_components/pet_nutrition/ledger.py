@@ -4,7 +4,7 @@ from math import isfinite
 
 KINDS = frozenset({"dispensed_reported", "consumed_reported", "consumed_verified",
                    "consumed_estimated", "manual_add", "manual_remove",
-                   "wet", "treat", "unreconciled", "gap", "baseline", "reset"})
+                   "unallocated_dispensed", "unallocated_consumed", "wet", "treat", "unreconciled", "gap", "baseline", "reset"})
 MASS_REQUIRED = KINDS - {"gap", "baseline", "reset", "unreconciled"}
 
 

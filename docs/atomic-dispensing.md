@@ -1,0 +1,3 @@
+# Generic HA dispensing actions (supersedes vendor-specific contract)
+
+Explicitly bind a single verified action and target, with an explicit quantity field or fixed calibrated portion quantity. A fixed-quantity button.press is supported; requested quantity must match. Number/set-value plus button is not atomic and is not supported as an autonomous multi-step transaction. A vendor-specific atomic service is optional, not required. Adapter uses one blocking invocation and no retries; completion only acknowledges the action, not physical delivery. Runtime must validate schema, exact target, action semantics and ownership, and normalize completion. No arbitrary dispatch from untrusted input. No actual HA calls or production activation in this branch.

@@ -1,13 +1,13 @@
 """Read-only advisory policy. No actuator interface or command generation."""
 from .ledger import valid_mass
 
-MODES = ("observation", "advisory")
+MODES = ("observation", "advisory", "supervised")
 
 
 def operating_mode(options):
     """Unknown or legacy controlled modes fail closed."""
     mode = options.get("operating_mode")
-    return "advisory" if mode == "advisory" else "observation"
+    return mode if mode in MODES else "observation"
 
 
 def advisory_status(options, daily, weight, *, storage_healthy=True):
@@ -21,7 +21,7 @@ def advisory_status(options, daily, weight, *, storage_healthy=True):
               "review_steps": [], "feeding_quantity_g": None,
               "calorie_budget_change": None, "requires_owner_review": True,
               "controlled_feeding_available": False}
-    if mode != "advisory":
+    if mode == "observation":
         return result
 
     reasons, steps = result["reasons"], result["review_steps"]
@@ -45,7 +45,7 @@ def advisory_status(options, daily, weight, *, storage_healthy=True):
         reasons.append("weight_safety_unknown")
         steps.append("Review the weight history and owner-approved diagnostic threshold.")
     age = weight.get("days_since_observation")
-    if not valid_mass(age) or age > 7:
+    if not valid_mass(age) or age > options.get("weight_stale_days", 7):
         reasons.append("weight_stale")
         steps.append("Record a fresh measured body weight.")
     if reasons:

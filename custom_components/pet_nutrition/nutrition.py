@@ -114,10 +114,23 @@ class Nutrition:
             calories[kind] = (calories[kind] or 0) + meal["grams"] * profile["kcal_per_100g"] / 100
         reported = {"consumed_reported": None, "dispensed_reported": None}
         gaps = 0
+        unallocated = {"unallocated_dispensed": None, "unallocated_consumed": None}
+        samples = 0
         for event in evidence:
             if not on_day(event["timestamp"]):
                 continue
-            if event["kind"] in reported:
+            samples += event.get("samples", 1)
+            if event["kind"] == "summary":
+                gaps += event["gaps"]
+                for group in (reported, unallocated):
+                    for key in group:
+                        if event.get(key) is not None:
+                            group[key] = (group[key] or 0) + event[key]
+            elif event["kind"] in unallocated:
+                key = event["kind"]
+                unallocated[key] = (unallocated[key] or 0) + event["grams"]
+                gaps += 1
+            elif event["kind"] in reported:
                 key = event["kind"]
                 reported[key] = (reported[key] or 0) + event["grams"]
             elif event["kind"] in ("gap", "reset", "unreconciled"):
@@ -129,6 +142,7 @@ class Nutrition:
                 "logged_kcal_subtotal": subtotal, "budget_kcal": budget,
                 "budget_less_logged_kcal": budget - subtotal if budget is not None and subtotal is not None else None,
                 "actual_total_kcal": None, "actual_remaining_kcal": None,
+                "evidence_samples": samples, "unallocated": unallocated,
                 "device_reported_grams": reported, "uncertain_events": gaps,
                 "complete": False}
 

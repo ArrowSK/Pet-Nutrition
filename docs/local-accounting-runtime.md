@@ -1,0 +1,7 @@
+# Local accounting runtime checkpoint
+
+The existing observation event callback now feeds the local accounting model only when the original reconciler accepts a sample. Both the historical ledger and derived accounting are saved in the same existing Store snapshot; the original schema and event records are preserved. No additional event subscription or vendor API. New read-only Local food accounting sensor exposes partial daily totals and explicit unknown actual intake. Existing dashboard defaults are unchanged.
+
+Accounting starts prospectively; no historical bowl movement backfill or consumption assumption. On restart the model preserves aggregates and timestamp watermarks, but never bridges missing samples. Source mapping/timezone changes or invalid stored accounting retain the old accounting snapshot and mark the new diagnostic unavailable rather than mixing histories. The current model uses existing provisional 2 g noise and 900-second gap thresholds; not calibrated for any specific feeder. No completeness or dispatch permission inferred.
+
+Prior CI identified a self.max/self.max_gap typo and an HA thread-safety violation from the observation callback. This commit corrects both and extends the existing isolated lifecycle test to assert accounting persistence. New CI must verify these corrections. Storage is still batched at 60 seconds; crash loss and long-term performance are unverified. Control runtime, fallback setup UI, notifications and physical verification remain outstanding. No production access or deployment.

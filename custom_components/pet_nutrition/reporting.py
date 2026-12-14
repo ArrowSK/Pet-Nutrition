@@ -8,7 +8,7 @@ from .ledger import utc_stamp
 
 FIELDS = ("day", "logged_dry_g", "logged_wet_g", "logged_treat_g",
           "logged_kcal_subtotal", "budget_kcal", "actual_total_kcal",
-          "reported_consumed_g", "reported_dispensed_g", "uncertain_events",
+          "reported_consumed_g", "reported_dispensed_g", "unallocated_consumed_g", "unallocated_dispensed_g", "uncertain_events",
           "evidence_samples", "weight_median_kg", "weight_observations",
           "complete")
 
@@ -40,7 +40,9 @@ def daily_report(nutrition, weight, evidence, start, end, tz):
                    reported_consumed_g=data["device_reported_grams"]["consumed_reported"],
                    reported_dispensed_g=data["device_reported_grams"]["dispensed_reported"],
                    uncertain_events=data["uncertain_events"] if day_events else None,
-                   evidence_samples=len(day_events), weight_median_kg=median(measures) if measures else None,
+                   unallocated_consumed_g=data["unallocated"]["unallocated_consumed"],
+                   unallocated_dispensed_g=data["unallocated"]["unallocated_dispensed"],
+                   evidence_samples=data["evidence_samples"], weight_median_kg=median(measures) if measures else None,
                    weight_observations=len(measures), complete=False)
 
 

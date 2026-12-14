@@ -6,18 +6,17 @@
 
 **Understand your pet’s nutrition, monitor weight trends and make informed feeding decisions — in Home Assistant.**
 
-Pet Nutrition is a local, observation-first custom integration designed for long-term nutritional monitoring. It brings feeder measurements, manually recorded meals, body weight and owner-approved targets into one place, without taking control of your feeder.
+Pet Nutrition is a local, observation-first custom integration designed for long-term nutritional monitoring. It brings feeder measurements, manually recorded meals, body weight and owner-approved targets into one place, with optional supervised control.
 
 ![Platform: Home Assistant](https://img.shields.io/badge/Home%20Assistant-Custom%20integration-18BCF2?logo=homeassistant&logoColor=white)
 ![Processing: Local](https://img.shields.io/badge/Processing-Local-64748b)
 ![Status: Development](https://img.shields.io/badge/Status-Development%20preview-orange)
-![Feeding control: Disabled](https://img.shields.io/badge/Feeding%20control-Disabled-64748b)
+![Feeding control: Supervised](https://img.shields.io/badge/Feeding%20control-Supervised-64748b)
 
 [Features](#features) · [Dashboard](#dashboard) · [Compatibility](#compatibility) · [Getting started](#getting-started) · [Development](#development)
 
 > [!IMPORTANT]
-> **Development preview — not approved for production deployment.**
-> The development work is now on `main`, but the manifest remains at 0.1.0. Standalone regression tests have passed; isolated Home Assistant lifecycle validation, target-version compatibility, storage performance and frontend verification remain outstanding. Do not update an existing installation from this branch merely because the code has been merged.
+> **0.2.0rc1 · Evaluation only.** Observation is the default. An administrator can explicitly authorise a single real fixed-button action in Supervised mode with independent evidence. Review the [control contract and limitations](docs/release-candidate.md) before testing.
 
 ## Features
 
@@ -27,7 +26,7 @@ Pet Nutrition is a local, observation-first custom integration designed for long
 | Food-specific energy profiles | 7- and 30-day trends | Data-quality diagnostics |
 | Owner-approved calorie budgets | Progress towards a target | Opt-in local HA notifications |
 | Auditable meal corrections | Configurable loss-rate threshold | Persistent alert cooldown |
-| Daily CSV reports | Descriptive target-date estimate | Observation and Advisory modes |
+| Daily CSV reports | Descriptive target-date estimate | Observation, Advisory and Supervised modes |
 
 Historical records are stored locally, independently of Home Assistant Recorder retention. Reports support up to 400 calendar days per export, including a full year. Missing measurements remain unknown rather than being converted to zero.
 
@@ -66,9 +65,9 @@ The design follows Apple HIG-inspired clarity and Material-inspired grouping and
 | :--- | :--- |
 | **Observation** · default | Record measurements, display trends and review data quality. |
 | **Advisory** · opt-in | Identify missing records and conditions requiring owner review. No quantitative feeding prescription. |
-| **Controlled feeding** · unavailable | No actuator dispatcher, dispensing commands or automatic dietary adjustments. |
+| **Supervised** · opt-in | One administrator-confirmed attempt, with independent verification, durable reservation and manual reconciliation. |
 
-Neither available mode can dispense food or automatically change calorie budgets. Notifications are independently opt-in and local to Home Assistant.
+Notification delivery is optional through the local drawer and a selected HA notify entity. No mode modifies native schedules or changes calorie targets.
 
 ## Compatibility
 
@@ -88,7 +87,7 @@ The companion [CATLINK integration](https://github.com/ArrowSK/catlink) can prov
 
 A reduction in bowl mass is not proof of eating. Spillage, cleaning and manual removal can produce the same change. Device reports and manually logged calories remain separate to avoid double counting.
 
-Pet Nutrition does not call the CATLINK API or control the physical feeder.
+Pet Nutrition uses Home Assistant entities. It has no CATLINK API dependency. Ordinary CATLINK measurements alone cannot authorise dispensing.
 
 ## Getting started
 
@@ -114,29 +113,15 @@ python -m compileall -q custom_components
 python -m unittest discover -s tests -v
 ```
 
-An additional isolated Home Assistant lifecycle workflow is under development. It uses synthetic sources and does not require access to a physical feeder or production installation.
-
-| Validation area | Status |
-| :--- | :--- |
-| Standalone regression tests | Passed on the last reviewed development commit |
-| Isolated HA lifecycle | Outstanding |
-| Target HA version compatibility | Outstanding |
-| Year-long storage performance and compaction | Outstanding |
-| Crash recovery and frontend validation | Outstanding |
-| Hardware consumption verification | Outstanding |
+The isolated workflow runs synthetic lifecycle and control tests. The [target Core smoke test](scripts/ha_smoke.py) uses a temporary configuration. The year simulation processes 105,120 synthetic readings and checks retained counts, local dates and mass conservation. It is not a Raspberry Pi endurance benchmark.
 
 ### Documentation
 
-- [Release gates, migration and rollback](docs/release-candidate.md)
-- [Safety principles](docs/safety.md)
-- [Dashboard design and offline generation](docs/checkpoint-6.md)
-- [Historical reporting and storage](docs/checkpoint-7.md)
-- [Notifications and safeguards](docs/checkpoint-8.md)
-- [Integration testing](docs/checkpoint-9.md)
+Read the [current candidate guide](docs/release-candidate.md) for storage, permissions, independent evidence, supervised control, testing and rollback. Other checkpoint documents describe earlier development stages.
 
 ## Safety and privacy
 
-Records are processed locally. No external notification destination, autonomous feeding controller or automatic diet adjustment is included. This project is not a veterinary diagnostic tool and cannot determine actual appetite from incomplete feeder evidence.
+Records are processed locally. A configured notification service may forward the profile title and warning text externally. Keep notifications local if that is unsuitable. Unattended operation, physical delivery and browser rendering have not been verified. This integration cannot establish actual appetite from feeder measurements.
 
 Use measured data and veterinary guidance when planning dietary changes.
 
