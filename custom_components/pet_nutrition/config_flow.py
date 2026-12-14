@@ -106,18 +106,20 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
                     now=datetime.now(timezone.utc).isoformat(),
                     action_exists=self.hass.services.has_service,
                     target_matches=target_matches)
+                if draft["binding"]["domain"] == "button":
+                    draft["button_registry_id"] = er.async_get(self.hass).async_get(user_input["button_entity"]).id
             except (ValueError, KeyError, TypeError, OverflowError):
                 errors["base"] = "invalid_control_draft"
             else:
                 return self.async_create_entry(title="", data={**self.config_entry.options,
                     "control_draft":draft})
-        positive_int = vol.All(int, vol.Range(min=1))
+        positive_int = vol.All(vol.Coerce(int), vol.Range(min=1))
         positive_mass = vol.All(vol.Coerce(float), vol.Range(min=0.001))
         return self.async_show_form(step_id="feeding_plan",errors=errors,data_schema=vol.Schema({
             vol.Required("device_id"): selector.DeviceSelector(),
             vol.Required("action_kind"): vol.In(["fixed_button","quantity_action"]),
             vol.Optional("button_entity"): selector.EntitySelector(selector.EntitySelectorConfig(domain="button")),
-            vol.Optional("fixed_portions"): vol.All(int,vol.Range(min=1,max=5)),
+            vol.Optional("fixed_portions"): vol.All(vol.Coerce(int),vol.Range(min=1,max=5)),
             vol.Optional("quantity_action"): str,
             vol.Optional("portions_field"): str,
             vol.Required("action_reviewed"): bool,
@@ -130,7 +132,7 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
             vol.Required("offline_test_reference"): str,
             vol.Required("approval_expires_at"): str,
             vol.Required("daily_ceiling_portions"): positive_int,
-            vol.Required("max_extra_per_command"): vol.All(int,vol.Range(min=1,max=5)),
+            vol.Required("max_extra_per_command"): vol.All(vol.Coerce(int),vol.Range(min=1,max=5)),
             vol.Required("portion_upper_g"): positive_mass,
             vol.Required("approved_daily_dry_g"): positive_mass,
             vol.Required("refill_below_g"): positive_mass,
@@ -151,12 +153,15 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
                 return self.async_create_entry(
                 title="", data={**self.config_entry.options,
                                 **{k: user_input.get(k) for k in ("animal_weight_entity", "healthy_entity", "native_enabled_entity")},
+                                "notify_entity": user_input.get("notify_entity"),
+                                "coverage_entity": user_input.get("coverage_entity"),
                                 "operating_mode": operating_mode(user_input), **settings(user_input)}
             )
         return self.async_show_form(
             step_id="observation", errors=errors,
             data_schema=vol.Schema({
                 **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("animal_weight_entity","sensor"),("healthy_entity","binary_sensor"),("native_enabled_entity","binary_sensor"))},
+                **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("notify_entity","notify"),("coverage_entity","sensor"))},
                 vol.Required("operating_mode", default=operating_mode(self.config_entry.options)): vol.In(list(MODES)),
                 vol.Required("notifications", default=settings(self.config_entry.options)["notifications"]): bool,
                 vol.Required("bowl_stale_minutes", default=settings(self.config_entry.options)["bowl_stale_minutes"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=10080)),

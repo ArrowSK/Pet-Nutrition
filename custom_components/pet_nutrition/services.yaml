@@ -173,9 +173,33 @@ export_daily_csv:
 
 arm_control:
   name: Request controlled feeding arming
-  description: Administrator request. Blocked until independent evidence and release validation are established.
+  description: Authorise one supervised attempt at the next evaluation. Confirm only while present.
   fields:
     entry_id:
+      required: true
+      selector:
+        text:
+    confirm_one_attempt:
+      required: true
+      selector:
+        boolean:
+reconcile_control:
+  name: Reconcile a supervised attempt
+  description: Record independent physical verification. The reservation remains charged.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    physically_confirmed:
+      required: true
+      selector:
+        boolean:
+    evidence_note:
       required: true
       selector:
         text:

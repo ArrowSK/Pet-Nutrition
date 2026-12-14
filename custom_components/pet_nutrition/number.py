@@ -39,6 +39,8 @@ class PetNumber(RestoreNumber):
         # Existing restored/configured values remain visible, but are never
         # silently inserted as historical observations with invented timestamps.
         history = self.entry.runtime_data.weight
+        if self.key == CONF_ENERGY:
+            self.entry.runtime_data.energy_density = self._attr_native_value
         if self.key == CONF_WEIGHT and history.latest() is not None:
             self._attr_native_value = history.latest()["kg"]
         elif self.key == CONF_TARGET:
@@ -60,4 +62,6 @@ class PetNumber(RestoreNumber):
         elif self.key == CONF_TARGET:
             await self.entry.runtime_data.update_weight("set_target", {"kg": value})
         self._attr_native_value = value
+        if self.key == CONF_ENERGY:
+            self.entry.runtime_data.energy_density = value
         self.async_write_ha_state()

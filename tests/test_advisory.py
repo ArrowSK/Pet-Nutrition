@@ -60,11 +60,16 @@ class AdvisoryTests(unittest.TestCase):
         self.assertIn("unreconciled_evidence", r["reasons"])
         self.assertIn("weight_stale", r["reasons"])
 
-    def test_no_service_dispatch_calls_in_package(self):
+    def test_only_explicit_transport_calls_in_package(self):
         # Static regression guard, not a proof against every indirect call.
         for path in ROOT.glob("*.py"):
             tree = ast.parse(path.read_text())
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-                    self.assertNotIn(node.func.attr, {"async_call", "call_service"},
-                                     str(path))
+                    self.assertNotEqual(node.func.attr, "call_service", str(path))
+                    if node.func.attr == "async_call":
+                        allowed = {"delivery.py": ("notify", "send_message"),
+                                   "control_entry.py": ("button", "press")}
+                        self.assertIn(path.name, allowed)
+                        self.assertEqual(tuple(ast.literal_eval(a) for a in node.args[:2]),
+                                         allowed[path.name])

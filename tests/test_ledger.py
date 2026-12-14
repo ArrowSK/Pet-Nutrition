@@ -54,12 +54,12 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual([e["kind"] for e in self.ledger.events],
                          ["baseline", "reset", "gap", "baseline"])
 
-    def test_stale_interval_and_source_change(self):
+    def test_sparse_counter_and_source_change(self):
         self.sample("dispensed", 10, 0)
         self.sample("dispensed", 30, 30)
         self.sample("dispensed", 100, 31, "other")
         self.assertEqual([e["kind"] for e in self.ledger.events],
-                         ["baseline", "gap", "baseline"])
+                         ["baseline", "dispensed_reported", "baseline"])
 
     def test_roundtrip(self):
         self.sample("bowl", 40, 0)

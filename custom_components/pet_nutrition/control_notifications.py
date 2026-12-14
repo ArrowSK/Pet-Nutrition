@@ -54,7 +54,7 @@ class NotificationRouter:
         if type(repeat_seconds) is not int or repeat_seconds <= 0:
             raise ValueError("Explicit positive reminder interval required")
         if not isinstance(channels, dict) or any(
-                k not in {"local", "companion", "telegram", "watchdog"} or not callable(v)
+                k not in {"local", "notify", "companion", "telegram", "watchdog"} or not callable(v)
                 for k, v in channels.items()):
             raise ValueError("Unsupported notification destination")
         self.channels = dict(channels)

@@ -5,6 +5,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_state_change_event
 from .const import CONF_BOWL, CONF_CONSUMED, CONF_DISPENSED
 from .mass import grams
+from .readiness import budget_review
 from .advisory import advisory_status, operating_mode
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -25,6 +26,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ("budget_less_logged_kcal", "Budget less logged calories (partial)", "kcal"),
             ("actual_total_kcal", "Actual daily calories", "kcal"),
             ("actual_remaining_kcal", "Actual remaining calories", "kcal"),
+            ("dry_equivalent_g", "Partial log balance in dry food equivalent", "g"),
             ("dry", "Logged dry food today", "g"),
             ("wet", "Logged wet food today", "g"),
             ("treat", "Logged treats today", "g"),
@@ -63,7 +65,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class ControlStatus(SensorEntity):
-    """Read-only configured control status; never reports armed in this build."""
+    """Read-only configured control status; displays current supervision and evidence."""
     _attr_should_poll = True
 
     def __init__(self, entry):
@@ -72,8 +74,11 @@ class ControlStatus(SensorEntity):
         self._attr_name = f"{entry.title} Controlled feeding status"
 
     async def async_update(self):
-        result = dict(self.entry.runtime_data.control_status)
-        self._attr_native_value = result["reason"]
+        runtime = self.entry.runtime_data
+        if runtime.control and runtime.control.refresh:
+            await runtime.control.refresh(datetime.now(timezone.utc))
+        result = dict(runtime.control_status)
+        self._attr_native_value = "armed" if result.get("armed") else result["reason"]
         self._attr_extra_state_attributes = result
 
 
@@ -127,14 +132,14 @@ class AdvisorySummary(SensorEntity):
             now = datetime.now(timezone.utc)
             today = now.astimezone(ZoneInfo(tz)).date().isoformat()
             result = advisory_status(
-                options, runtime.nutrition.daily(today, tz, runtime.ledger.events),
+                options, runtime.daily(today),
                 runtime.weight.summary(now.isoformat(), tz),
                 storage_healthy=runtime.active and not runtime.failed,
             )
         self._attr_native_value = result[self.key]
         self._attr_extra_state_attributes = {
             "reasons": result["reasons"], "review_steps": result["review_steps"],
-            "requires_owner_review": True, "controlled_feeding_available": False,
+            "requires_owner_review": True, "controlled_feeding_available": getattr(runtime, "control_status", {}).get("can_arm", False),
         }
 
 
@@ -182,17 +187,26 @@ class NutritionSummary(SensorEntity):
         runtime = self.entry.runtime_data
         tz = self.hass.config.time_zone
         today = datetime.now(ZoneInfo(tz)).date().isoformat()
-        if self.key in ("average7", "average30"):
+        if self.key == "dry_equivalent_g":
+            current = datetime.now(timezone.utc)
+            review = budget_review(runtime.daily(today), runtime.energy_density,
+                runtime.weight.summary(current.isoformat(), tz),
+                runtime.control.scheduler.plan if runtime.control else None)
+            self._attr_native_value = review["dry_equivalent_g"]
+            self._attr_extra_state_attributes = {"partial": True, "review": review["reason"],
+                "serving_recommendation": False}
+        elif self.key in ("average7", "average30"):
             result = runtime.nutrition.rolling_logged(today, tz, int(self.key[7:]))
             self._attr_native_value = result["logged_day_average_kcal"]
             self._attr_extra_state_attributes = result
         else:
-            result = runtime.nutrition.daily(today, tz, runtime.ledger.events)
+            result = runtime.daily(today)
             self._attr_native_value = (result["logged_grams"][self.key]
                                        if self.key in ("dry", "wet", "treat") else result[self.key])
             self._attr_extra_state_attributes = {
                 "complete": result["complete"],
                 "device_reported_grams": result["device_reported_grams"],
+                "unallocated_grams": result["unallocated"],
                 "uncertain_events": result["uncertain_events"],
             }
 

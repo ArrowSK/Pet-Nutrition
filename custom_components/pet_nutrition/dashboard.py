@@ -18,7 +18,8 @@ REQUIRED = {
     "advisory_mode": "sensor", "advisory_status": "sensor",
 }
 OPTIONAL = {"consumed_total_entity": "sensor", "dispensed_total_entity": "sensor",
-            "monitoring_alerts": "sensor"}
+            "monitoring_alerts": "sensor", "local_accounting": "sensor",
+            "nutrition_dry_equivalent_g": "sensor", "control_status": "sensor"}
 ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 
 
@@ -118,6 +119,9 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
                 note("Record actual food consumed, not the amount offered. Unlogged meals are not counted."),
                 nav("Food logging instructions", "logging", "mdi:plus-circle-outline")),
         section(heading("Budget and trends", "mdi:chart-line"),
+                *([tile("nutrition_dry_equivalent_g", "Partial dry equivalent", "mdi:calculator"),
+                   note("This converts the logged calorie balance to grams. Unlogged intake is unknown. Do not use this value as a serving.")]
+                   if "nutrition_dry_equivalent_g" in e else []),
                 details("Daily accounting",
                         ("nutrition_budget_kcal", "Approved budget"),
                         ("nutrition_budget_less_logged_kcal", "Budget less logged (partial)"),
@@ -150,6 +154,10 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
                        ("dispensed_total_entity", "Configured dispensing counter")):
         if key in e:
             health_items.append((key, label))
+    for key, label in (("local_accounting", "Local movements and gaps"),
+                       ("control_status", "Supervised feeding")):
+        if key in e:
+            health_items.append((key, label))
     if "monitoring_alerts" in e:
         health_items.insert(0, ("monitoring_alerts", "Monitoring alerts"))
     health = view("Health", "health", "mdi:heart-pulse",
@@ -163,10 +171,10 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
     settings = view("Settings", "settings", "mdi:cog-outline",
         section(heading("Nutrition plan", "mdi:target"),
                 details("Owner-entered settings", ("target_weight", "Target weight"),
-                        ("dry_energy_density", "Legacy dry energy density")),
+                        ("dry_energy_density", "Dry energy density")),
                 note("The legacy energy-density setting does not automatically alter historical food profiles or calorie totals."),
                 tile("advisory_mode", "Operating mode", "mdi:eye-outline"),
-                note("Change operating mode in the integration options. No physical feeding controls are available.")),
+                note("Change operating mode in the integration options. Arming is separate and requires an administrator.")),
         section(heading("Food records", "mdi:food-apple-outline"),
                 nav("Logging and budget instructions", "logging", "mdi:book-open-outline"),
                 note("Food profiles, approved budgets and weight thresholds are entered through Pet Nutrition actions. No default dietary targets are assigned.")))
@@ -179,7 +187,13 @@ def build_dashboard(entities, *, title="Pet Nutrition", include_control_preview=
                 nav("Back to nutrition", "nutrition", "mdi:arrow-left")))
     logging["subview"] = True
     views = [overview, nutrition, weight, health, settings, logging]
-    if include_control_preview:
+    if include_control_preview and "control_status" in e:
+        views.append(view("Controlled Feeding", "controlled-feeding", "mdi:bowl-mix-outline",
+            section(heading("Supervised feeding", "mdi:shield-check-outline"),
+                    tile("control_status", "Current status", "mdi:shield-check-outline"),
+                    tile("bowl_entity", "Bowl mass", "mdi:bowl-mix-outline"),
+                    note("Open status for approval, device health, allocation and pending request IDs. Verify every attempt independently. Only an administrator can authorise one attempt."))))
+    elif include_control_preview:
         control = view("Controlled Feeding", "controlled-feeding", "mdi:bowl-mix-outline",
             section(heading("Control status", "mdi:shield-check-outline"),
                     note("**Development preview · not connected**\\n\\nSupplemental dispensing is unavailable. The independent feeder schedule is not changed by this dashboard."),

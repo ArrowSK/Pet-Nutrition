@@ -1,4 +1,5 @@
 """Conservative source reconciliation; never infer confirmed ingestion from bowl mass."""
+from zoneinfo import ZoneInfo
 from .ledger import valid_mass, utc_stamp
 
 
@@ -6,7 +7,8 @@ class Reconciler:
     """Process timestamped observations into a single evidence ledger."""
 
     def __init__(self, ledger, *, consumed_source=None, noise_g=2.0,
-                 max_gap_seconds=900):
+                 max_gap_seconds=900, timezone="UTC"):
+        self.zone = ZoneInfo(timezone)
         if not valid_mass(noise_g) or not valid_mass(max_gap_seconds) or max_gap_seconds == 0:
             raise ValueError("Invalid observation parameters")
         self.ledger = ledger
@@ -46,8 +48,12 @@ class Reconciler:
             elapsed = (datetime.fromisoformat(timestamp)
                        - datetime.fromisoformat(previous["timestamp"])).total_seconds()
             delta = value - previous["grams"]
-            if elapsed > self.max_gap_seconds:
-                emit("gap", note="Observation interval exceeds freshness limit")
+            cross_day = (datetime.fromisoformat(timestamp).astimezone(self.zone).date()
+                         != datetime.fromisoformat(previous["timestamp"]).astimezone(self.zone).date())
+            if cross_day and role != "bowl" and delta > 0:
+                emit("unallocated_" + role, delta, "Interval crosses local midnight from " + previous["timestamp"])
+            elif cross_day or (role == "bowl" and elapsed > self.max_gap_seconds):
+                emit("gap", note="Local date changed or bowl sample too old")
             elif role != "bowl":
                 if delta < 0:
                     emit("reset", note="Counter decreased; quantity across reset unknown")

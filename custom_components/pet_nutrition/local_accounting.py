@@ -62,7 +62,12 @@ class LocalAccounting:
             row["gaps"]+=1
         else:
             before=datetime.fromisoformat(prev["timestamp"])
-            if before.astimezone(self.zone).date().isoformat()!=day or (current-before).total_seconds()>self.max_gap:
+            if before.astimezone(self.zone).date().isoformat()!=day:
+                if role != "bowl" and value > prev["grams"]:
+                    key = "unallocated_" + role + "_g"
+                    row[key] = row.get(key, 0) + value - prev["grams"]
+                row["gaps"] += 1
+            elif role == "bowl" and (current-before).total_seconds()>self.max_gap:
                 row["gaps"]+=1
             elif role=="bowl":
                 movement=bowl_movement(prev["grams"],value,noise_g=self.noise)

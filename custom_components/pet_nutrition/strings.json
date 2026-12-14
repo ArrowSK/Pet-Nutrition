@@ -46,16 +46,18 @@
       },
       "observation": {
         "title": "Operating mode",
-        "description": "Observation is the default. Advisory provides review guidance only. Neither mode can dispense food or change dietary targets automatically. Controlled feeding is not available.",
+        "description": "Observation and Advisory cannot dispense. Supervised mode requires a verified coverage source, a fixed button and separate administrator confirmation for each attempt.",
         "data": {
           "operating_mode": "Operating mode",
-          "notifications": "Local HA notifications (opt-in)",
+          "notifications": "Enable local notifications and any chosen destination",
           "bowl_stale_minutes": "Bowl reading freshness (minutes)",
           "weight_stale_days": "Weight reminder interval (days)",
           "cooldown_minutes": "Repeat notification interval (minutes)",
           "animal_weight_entity": "Animal weight sensor (optional)",
           "healthy_entity": "Feeder healthy status (on means healthy)",
-          "native_enabled_entity": "Native schedule enabled status (on means enabled)"
+          "native_enabled_entity": "Native schedule enabled status (on means enabled)",
+          "notify_entity": "Optional HA notification destination",
+          "coverage_entity": "Independent verified accounting and schedule sensor"
         }
       },
       "feeding_plan": {
