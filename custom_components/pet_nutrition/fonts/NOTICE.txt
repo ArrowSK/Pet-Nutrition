@@ -1,0 +1,4 @@
+Roboto Regular and Bold, Copyright Google Inc. Licensed under Apache 2.0.
+Source https://github.com/googlefonts/roboto/tree/main/src/hinted
+Modified for Pet Nutrition by subsetting with fontTools to Latin, Greek,
+Cyrillic, common punctuation and selected symbols for local PDF reports.

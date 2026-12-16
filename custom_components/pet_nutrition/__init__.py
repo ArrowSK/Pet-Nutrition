@@ -9,6 +9,18 @@ from .control_services import register_control_services
 
 PLATFORMS = [Platform.SENSOR, Platform.NUMBER, Platform.BUTTON]
 
+async def async_setup(hass, config):
+    """Offer the optional admin report when the HA frontend is installed."""
+    if "frontend" in hass.config.components:
+        try:
+            from .report_panel import prepare
+            await prepare(hass)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Report panel unavailable. Monitoring remains active")
+    return True
+
+
 async def async_setup_entry(hass, entry):
     """Set up read-only monitoring and manually editable observations."""
     runtime = ObservationStore(hass, entry)

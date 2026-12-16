@@ -55,6 +55,11 @@ async def test_profile_dashboard(isolated_pet_nutrition):
         for c in s["cards"]
         if c.get("tap_action", {}).get("action") == "navigate"
     ]
+    for v in views:
+        for section in v["sections"]:
+            for card in section["cards"]:
+                if card.get("tap_action", {}).get("action") == "navigate":
+                    assert card["icon_tap_action"] == card["tap_action"]
     assert links and set(links) <= paths and f"/{path}/logging" in links
     assert "sensor.fiona_bowl_mass" in str(data)
     assert entry.runtime_data.control is None
@@ -91,3 +96,36 @@ async def test_duplicate_names_and_existing_dashboard(isolated_pet_nutrition):
         assert own.config["id"] == "pet_nutrition_" + entry.entry_id
         assert await hass.config_entries.async_unload(entry.entry_id)
     assert boards == {path: existing}
+
+
+@pytest.mark.asyncio
+async def test_report_ws(isolated_pet_nutrition, hass_ws_client):
+    from base64 import b64decode
+    from homeassistant.setup import async_setup_component
+
+    hass = isolated_pet_nutrition
+    assert await async_setup_component(hass, "websocket_api", {})
+    entry = await add_pet(hass, "Luna", "sensor.test_bowl")
+    from homeassistant.components import websocket_api
+    from custom_components.pet_nutrition.report_panel import report
+
+    websocket_api.async_register_command(hass, report)
+    await entry.runtime_data.reports.task
+    ws = await hass_ws_client(hass)
+    request = dict(
+        type="pet_nutrition/report",
+        entry_id=entry.entry_id,
+        start="2026-01-01",
+        end="2026-01-07",
+    )
+    await ws.send_json({"id": 1, **request})
+    reply = await ws.receive_json()
+    assert reply["success"], reply
+    assert len(reply["result"]["rows"]) == 7
+    await ws.send_json({"id": 2, **request, "pdf": "details"})
+    reply = await ws.receive_json()
+    assert reply["success"], reply
+    assert b64decode(reply["result"]["pdf"]).startswith(b"%PDF-")
+    await ws.send_json({"id": 3, **request, "end": "2028-01-01"})
+    assert not (await ws.receive_json())["success"]
+    assert await hass.config_entries.async_unload(entry.entry_id)

@@ -73,6 +73,8 @@ async def run(root):
         config = await panel.async_load(False)
         assert len(config["views"]) == 6 and await panel.async_json(False)
         assert panel.config["show_in_sidebar"]
+        assert frontend.async_panel_exists(hass,path+"-reports")
+        assert "Reports and foods" in str(config)
         await panel.async_save({**config, "title": "Owner edit"})
         flow = await hass.config_entries.options.async_init(entry.entry_id)
         assert flow["type"] == "menu", flow
@@ -86,6 +88,7 @@ async def run(root):
         assert dashboards[path] is not panel
         assert (await dashboards[path].async_load(False))["title"] == "Owner edit"
         assert await hass.config_entries.async_unload(entry.entry_id)
+        assert not frontend.async_panel_exists(hass,path+"-reports")
         assert path not in dashboards and not frontend.async_panel_exists(hass, path)
         print("HA", version("homeassistant"), "lifecycle passed")
     finally:

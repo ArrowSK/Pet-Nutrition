@@ -85,9 +85,9 @@ async def test_auto_discovery_meals_and_diary(isolated_pet_nutrition):
     layout = await boards["pet-nutrition-luna"].async_load(False)
     cards = layout["views"][0]["sections"][0]["cards"]
     template = next(
-        c["content"] for c in cards if "Last reported meal" in c.get("content", "")
+        c["content"] for c in cards if "Last feeder meal" in c.get("content", "")
     )
-    assert "Last reported meal" in Template(template, hass).async_render()
+    assert "Last feeder meal" in Template(template, hass).async_render()
 
     async def press():
         await hass.services.async_call(
@@ -101,6 +101,17 @@ async def test_auto_discovery_meals_and_diary(isolated_pet_nutrition):
             {"entity_id": "number.luna_wet_food_" + field, "value": value},
             blocking=True,
         )
+    templates = [
+        c["content"]
+        for view in layout["views"]
+        for section in view["sections"]
+        for c in section["cards"]
+        if c.get("content")
+    ]
+    rendered = [str(Template(t, hass).async_render()) for t in templates]
+    assert any("40.0 kcal" in value and "Wet food" in value for value in rendered)
+    assert any("58 kcal" in value for value in rendered)
+    assert not runtime.nutrition.meals
     await press()
     assert runtime.reports.summary(runtime)["combined_estimate_kcal"] == 97.76
     assert runtime.daily(today)["logged_kcal_subtotal"] == 40

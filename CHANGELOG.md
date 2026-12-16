@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-12-16
+
+- Review meals, weight and alerts on a compact overview. Open the diary and weigh-in form directly.
+- Open **Nutrition → Reports and foods** as a Home Assistant administrator. Review daily, Monday-based weekly or monthly totals over 7, 30, 90 or 365 days, or select up to 400 dates.
+- Download a one-page A4 veterinary PDF with an optional daily appendix. [Preview a synthetic sample](https://github.com/ArrowSK/Pet-Nutrition/blob/0.4.0/docs/sample-vet-report.pdf).
+- Use **Log food → Saved foods** to save a product by name, category and label kcal per 100 g. Select it again, enter grams eaten and preview calories before logging.
+- Feeder reports remain estimates. Overlapping dry food stays separate. Historical feeder calories use the current density and the integration cannot identify a feeder product by name.
+
+Update and restart Home Assistant. Keep the existing pet entry. Allow Home Assistant to install ReportLab on first load. The local reports panel needs no separate frontend installation. Existing custom dashboards keep their edits. Matching Nutrition and logging sections get report shortcuts in memory. See the [guide](https://github.com/ArrowSK/Pet-Nutrition/blob/0.4.0/docs/guide.md#reports-and-foods) for direct access.
+
 ## 0.3.0 — 2026-12-14
 
 - Discover attributed eating events, recover available Recorder history and export reported meals separately.

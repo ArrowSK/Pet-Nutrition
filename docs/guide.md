@@ -1,4 +1,4 @@
-# Pet Nutrition 0.3.0
+# Pet Nutrition 0.4.0
 
 This guide covers monitoring and advisory use. Supervised feeding is experimental.
 No live feeder or unattended operation has been certified. Use observation first.
@@ -13,6 +13,18 @@ A supported log contains identified, timestamped CATLINK EAT events with matchin
 Estimates assume all attributed feeder meals are dry food at the current configured energy density. **Nutrition → Log food and treats** records a manual meal now. Enter the label kcal per 100 g and amount eaten in grams. Saving clears the amount and keeps the label value. These controls are shared across users. Check both fields before saving. For older meals use the dated action.
 
 The estimated subtotal adds manual wet food and treats to feeder estimates. Logging dry food on the same day suppresses that combined figure to avoid overlap. Manual totals and budget calculations stay separate from feeder estimates. Reports alone never authorise feeding. CSV exports include reported grams, event counts and duration.
+
+## Reports and foods
+
+As a Home Assistant administrator, open **Nutrition → Reports and foods**. The report opens on the last 30 local dates, including today. Select 7, 30, 90 or 365 days, or set both dates and refresh. The limit is 400 inclusive dates. Weeks start on Monday. Month and week boundaries are clipped to the selected range.
+
+**Download PDF** creates an A4 summary for a veterinary visit. Select the appendix for daily rows and a list of diary foods. **Open PDF to print** opens the same document in a browser PDF viewer where supported. The grouping selector changes the screen table. The PDF always uses daily charts for the selected dates. CSV is available for spreadsheet analysis. Files contain personal pet records. Only the static panel code is served as a frontend asset. The new report endpoint requires an authenticated administrator. The dashboard and existing diary actions retain their original permissions.
+
+Days with any food records count toward coverage. Partial days are included. Unknown dates remain blank. Calorie averages use dates with a usable estimate. Days with dry food from both sources are excluded from calorie totals and averages. Their grams remain in separate columns. The feeder uses the current dry energy setting across the whole period. Recorded diary foods retain their label values. The daily median uses only dated weigh-ins. Short Recorder retention can leave early dates empty.
+
+**Log food → Saved foods** opens the picker. Add a food once using its name, type and label kcal per 100 g. Select it, enter grams eaten, check the preview and log once. This records a meal now. The quick wet food and treat forms remain available. No name is inferred from old records. Adding a product does not associate it with the feeder or change the feeder density. Avoid logging a feeder meal a second time.
+
+Home Assistant installs the pinned ReportLab dependency. The JavaScript panel and subsetted Roboto fonts ship with the integration. No separate card or external file host is needed. The report link is added at runtime to matching **Feeder today** and **Wet food and treats** sections. For a customised dashboard without those headings, append `-reports` to its root path, for example `/pet-nutrition-luna-reports`. Restore the original integration version to roll back. Keep the pet entry and avoid saving report links into older layouts.
 
 ## Dashboard
 
