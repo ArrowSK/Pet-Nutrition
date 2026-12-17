@@ -32,6 +32,8 @@ function totals(rows) {
   return {
     days,
     coverage: rows.filter((r) => r.feeder != null || r.diary != null).length,
+    grams: sum("grams"),
+    averageGrams: rows.some(r => r.grams != null) ? sum("grams")/rows.filter(r => r.grams != null).length : null,
     feeder: sum("feeder"),
     dry: sum("dry"),
     wet: sum("wet"),
@@ -41,22 +43,11 @@ function totals(rows) {
     overlap: rows.filter((r) => r.overlap).length,
   };
 }
-function grouped(rows, mode) {
-  const groups = new Map();
-  for (const r of rows) {
-    const key =
-      mode === "month"
-        ? r.day.slice(0, 7)
-        : mode === "week"
-          ? shift(r.day, -((new Date(r.day).getUTCDay() + 6) % 7))
-          : r.day;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(r);
-  }
-  return [...groups.values()].map((g) => [
-    g.length === 1 ? g[0].day : g[0].day + " – " + g.at(-1).day,
-    totals(g),
-    g.length,
+function grouped(data,mode) {
+  if (mode === "day") return data.rows.map(r => [r.day,totals([r]),1]);
+  return data.periods[mode].map(p => [
+    p.start === p.end ? p.start : p.start + " – " + p.end,
+    {...p,coverage:p.included,kcal:p.estimate,average:p.avg_kcal,averageGrams:p.avg_g},p.days
   ]);
 }
 const columns = [
@@ -65,6 +56,7 @@ const columns = [
   "Diary dry g",
   "Wet g",
   "Treats g",
+  "Total g",
   "Est. kcal",
   "Weight kg",
   "Diary foods",
@@ -75,6 +67,7 @@ const cells = (r) => [
   fmt(r.dry),
   fmt(r.wet),
   fmt(r.treat),
+  fmt(r.grams),
   r.overlap ? "Overlap" : fmt(r.estimate),
   fmt(r.weight),
   r.foods || "—",
@@ -94,6 +87,7 @@ function exportCSV(rows) {
       "Feeder kcal",
       "Diary kcal",
       "Dry overlap",
+      "Feeder source",
     ]),
     ...rows.map((r) => [
       r.day,
@@ -101,6 +95,7 @@ function exportCSV(rows) {
       r.dry,
       r.wet,
       r.treat,
+      r.grams,
       r.estimate,
       r.weight,
       r.foods,
@@ -108,6 +103,7 @@ function exportCSV(rows) {
       r.feeder_kcal,
       r.diary,
       r.overlap,
+      r.source,
     ]),
   ]
     .map((row) => row.map(quote).join(","))
@@ -140,30 +136,35 @@ function summary(data, mode) {
     t = totals(rows);
   const metric = (value, name) => `<div><strong>${value}</strong>${name}</div>`;
   return `<h2>${escapeText(data.pet)} · Nutrition report</h2><p>${rows[0].day} – ${rows.at(-1).day} · ${escapeText(data.timezone)}</p>
- <div class="tiles">${metric(t.coverage + " / " + rows.length, "Days with food records")}${metric(fmt(t.feeder) + " g", "Feeder dry")}${metric(fmt(t.wet) + " g", "Wet food")}${metric(fmt(t.treat) + " g", "Treats")}${metric(fmt(t.dry) + " g", "Manual dry")}${metric(fmt(t.kcal) + " kcal", "Estimated subtotal")}${metric(fmt(t.average) + " kcal", "Average per included day")}</div>
- <p>${t.days} days included in calorie estimates. Partial days count. Missing values (—) are never treated as zero. ${t.overlap ? `<b>${t.overlap} days excluded from calories because dry food may overlap.</b>` : ""}</p>
+ <div class="tiles">${metric(t.coverage + " / " + rows.length, "Days with food records")}${metric(fmt(t.grams) + " g", "Total food")}${metric(fmt(t.feeder) + " g", "Feeder dry")}${metric(fmt(t.wet) + " g", "Wet food")}${metric(fmt(t.treat) + " g", "Treats")}${metric(fmt(t.dry) + " g", "Manual dry")}${metric(fmt(t.kcal) + " kcal", "Estimated subtotal")}${metric(fmt(t.average) + " kcal", "Average per included day")}</div>
+ <p>${t.days} days included in calorie estimates. Partial days count. Missing values (—) are never treated as zero. ${t.overlap ? `<b>${t.overlap} days excluded from combined grams and calories because dry food may overlap.</b>` : ""}</p>
  <p>Feeder estimates use today’s dry food setting of ${fmt(data.density)} kcal/100 g. Diary entries use saved label values. Consumption is unverified. Weight is the daily median of dated weigh-ins. Target ${fmt(data.target)} kg.</p>
- ${data.status === "recorder_checked" ? "" : `<p><b>Meal history may be incomplete · ${escapeText(data.status.replaceAll("_", " "))}</b></p>`}
+ ${rows.some(r => r.source === "counter") ? "<p>Days without meal logs use reported consumption increases. Meal counts are unavailable for those days.</p>" : ""}
+ ${["recorder_checked","consumption_counter"].includes(data.status) ? "" : `<p><b>Meal history may be incomplete · ${escapeText(data.status.replaceAll("_", " "))}</b></p>`}
  ${table(
    [
      "Period",
-     "Days logged",
+     "Days included",
+     "Total g",
+     "g/day",
+     "Est. kcal",
+     "kcal/day",
      "Feeder g",
      "Manual dry g",
      "Wet g",
      "Treats g",
-     "Est. kcal",
-     "kcal/day",
    ],
-   grouped(rows, mode).map(([label, g, n]) => [
+   grouped(data, mode).map(([label, g, n]) => [
      label,
-     g.coverage + "/" + n,
+     (mode === "day" ? g.days : g.coverage) + "/" + n,
+     fmt(g.grams),
+     fmt(g.averageGrams),
+     fmt(g.kcal),
+     fmt(g.average),
      fmt(g.feeder),
      fmt(g.dry),
      fmt(g.wet),
      fmt(g.treat),
-     fmt(g.kcal),
-     fmt(g.average),
    ]),
  )}`;
 }
@@ -208,7 +209,7 @@ class PetNutritionReport extends HTMLElement {
  <label>Group by<select id="group"><option value="day">Day</option><option value="week" selected>Week · Monday</option><option value="month">Month</option></select></label></div>
  <form id="dates"><div class="row"><label>From<input type="date" id="from" required value="${shift(today, -29)}" max="${today}"></label><label>Through<input type="date" required id="to" value="${today}" max="${today}"></label><button>Refresh</button></div></form>
  <output id="status" aria-live="polite"></output>
- <div id="actions" hidden><div class="row"><button id="pdf" class="primary">Download PDF</button><button id="print">Open PDF to print</button><button id="csv">CSV</button></div><div><label><input style="display:inline;width:20px;min-height:20px;vertical-align:middle" type="checkbox" id="appendix"> Include daily records in PDF</label></div></div></section>
+ <div id="actions" hidden><div class="row"><button id="pdf" class="primary">Download PDF</button><button id="print">Open PDF to print</button><button id="csv">CSV</button></div><div><label><input style="display:inline;width:20px;min-height:20px;vertical-align:middle" type="checkbox" id="appendix" checked> Include monthly, weekly and daily history in PDF</label></div></div></section>
  <div id="result"></div></main>`;
     const el = (id) => this.getEl(id);
     el("foods").open = location.hash === "#foods";

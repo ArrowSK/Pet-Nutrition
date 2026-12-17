@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — 2026-12-17
+
+- Track grams and estimated calories automatically by day, Monday-based week and calendar month. Open **Nutrition → Reports and foods** for the tables, CSV or printable veterinary PDF. The detailed PDF is selected by default.
+- Repair partial CATLINK meals from newer snapshots of the same session, including updates across midnight. Recognise explicit ounce readings.
+- Discover compatible Home Assistant meal sensors and event entities. Use a configured cumulative consumption counter on dates without meal events. Dispensing and bowl changes never inflate intake.
+- Keep the existing profile. Update and restart Home Assistant once. Startup checks up to 30 days of available Recorder history. Missing records cannot be reconstructed. For CATLINK, leave the meal override empty for discovery or select Last log.
+
 ## 0.4.0 — 2026-12-16
 
 - Review meals, weight and alerts on a compact overview. Open the diary and weigh-in form directly.

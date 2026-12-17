@@ -48,7 +48,7 @@ def _render(data, appendix):
     rows = data["rows"]
     start, end = rows[0]["day"], rows[-1]["day"]
     span = day(start) + " – " + day(end)
-    generated = datetime.now(ZoneInfo(data["timezone"])).strftime("%d %b %Y")
+    generated = datetime.now(ZoneInfo(data["timezone"])).strftime("%d %b %Y %H:%M")
 
     def text(x, y, value, size=10, color=INK, bold=False, width=515, right=False):
         face = "PNBold" if bold else "PNRegular"
@@ -240,11 +240,80 @@ def _render(data, appendix):
     text(
         50,
         766,
+        "Counter estimates on days without events. Intake unverified. Missing days excluded from mean."
+        if any(r.get("source") == "counter" for r in rows) else
         "Intake is unverified. Missing days are excluded from the mean. Feeder history may be incomplete.",
         9,
     )
     c.showPage()
     if appendix:
+        # Keep small weekly and monthly tables together. Repeat column headings
+        # on each page when exporting up to 400 days of observations.
+        def history_page():
+            header(data["pet"] + "   /   Food and energy")
+            text(
+                LEFT,
+                107,
+                "Weeks start on Monday. Dates are limited to the selected range. Partial days count.",
+                9,
+                MUTED,
+            )
+            text(
+                LEFT,
+                122,
+                "Days = included / selected. Averages exclude missing days and possible dry food overlaps.",
+                9,
+                MUTED,
+            )
+            return 151
+
+        y = history_page()
+        for mode, title in (("month", "Monthly"), ("week", "Weekly")):
+            for index, period in enumerate(data["periods"][mode]):
+                new_page = y > 748 or (index == 0 and y > 686)
+                if new_page:
+                    c.showPage()
+                    y = history_page()
+                if index == 0 or new_page:
+                    text(LEFT, y, title + " totals", 13, INK, True)
+                    box(LEFT, y + 9, 519, 22, PALE, 4)
+                    for x, label in zip(
+                        (46, 239, 306, 380, 462, 548),
+                        ("Period", "Days", "Food g", "g/day", "Est. kcal", "kcal/day"),
+                    ):
+                        text(x, y + 24, label, 9, GREEN, True, right=x != 46)
+                    y += 48
+                start_label, end_label = day(period["start"]), day(period["end"])
+                label = (
+                    start_label
+                    if start_label == end_label
+                    else start_label + " – " + end_label
+                )
+                text(46, y, label, 9)
+                text(
+                    239,
+                    y,
+                    f"{period['included']}/{period['days']}",
+                    9,
+                    MUTED,
+                    right=True,
+                )
+                for x, key in zip(
+                    (306, 380, 462, 548), ("grams", "avg_g", "estimate", "avg_kcal")
+                ):
+                    text(
+                        x,
+                        y,
+                        fmt(period[key]),
+                        9,
+                        GREEN if key in ("grams", "estimate") else INK,
+                        True,
+                        right=True,
+                    )
+                rule(y + 7)
+                y += 22
+            y += 20
+        c.showPage()
         for offset in range(0, len(rows), 23):
             header(data["pet"] + "   /   Daily records")
             text(
@@ -255,22 +324,34 @@ def _render(data, appendix):
                 MUTED,
             )
             box(LEFT, 120, 519, 24, PALE, 4)
-            points = (46, 190, 268, 332, 396, 477, 548)
+            points = (46, 168, 228, 280, 332, 404, 474, 548)
             for x, label in zip(
                 points,
-                ("Date", "Feeder", "Diary dry", "Wet", "Treats", "Est. kcal", "Weight"),
+                (
+                    "Date",
+                    "Feeder",
+                    "Diary dry",
+                    "Wet",
+                    "Treats",
+                    "Total g",
+                    "Est. kcal",
+                    "Weight",
+                ),
             ):
                 text(x, 136, label, 9, GREEN, True, right=x != 46)
             for i, r in enumerate(rows[offset : offset + 23]):
                 y = 162 + 27 * i
                 text(46, y, day(r["day"]), 9)
                 for x, key in zip(
-                    points[1:], ("feeder", "dry", "wet", "treat", "estimate", "weight")
+                    points[1:],
+                    ("feeder", "dry", "wet", "treat", "grams", "estimate", "weight"),
                 ):
                     text(
                         x,
                         y,
-                        "*" if key == "estimate" and r["overlap"] else fmt(r[key]),
+                        "*"
+                        if key in ("grams", "estimate") and r["overlap"]
+                        else fmt(r[key]),
                         9,
                         right=True,
                     )

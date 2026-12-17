@@ -55,3 +55,16 @@ class IntakeTests(unittest.TestCase):
         self.assertTrue(result["manual_dry_overlap"])
         self.assertIsNone(result["combined_estimate_kcal"])
         self.assertEqual(result["reported_dry_kcal"], 24.32)
+
+    def test_explicit_oz(self):
+        parsed = parse_event(dict(self.row, secondSection="0.07oz"), "Luna", self.now)
+        self.assertAlmostEqual(parsed[1]["grams"], 1.98446661875)
+
+    def test_consumption_counter_without_meal_count(self):
+        daily = {"logged_kcal": {"dry": None, "wet": 10, "treat": None},
+                 "device_reported_grams": {"consumed_reported": 5}}
+        summary = summarise([], 300, daily)
+        self.assertEqual(summary["combined_estimate_kcal"], 25)
+        self.assertIsNone(summary["events"])
+        self.assertIsNone(summary["last_event"])
+        self.assertEqual(summary["intake_source"], "counter")

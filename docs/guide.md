@@ -1,4 +1,4 @@
-# Pet Nutrition 0.4.0
+# Pet Nutrition 0.4.1
 
 This guide covers monitoring and advisory use. Supervised feeding is experimental.
 No live feeder or unattended operation has been certified. Use observation first.
@@ -8,7 +8,13 @@ Back up the existing configuration and history before upgrading.
 
 Pet Nutrition looks for a unique event sensor on the bowl device and a separate kg weight sensor on a device named for the pet under the same integration entry. Select sensors in integration options if discovery is ambiguous. A profile weight or configured initial weight provides a reference until the first dated weigh-in. Only dated measurements contribute to trends.
 
-A supported log contains identified, timestamped CATLINK EAT events with matching pet names and explicit grams, or a `meal_events` list with `type: meal`, stable id, pet, timestamp with offset, grams and optional duration_s. Dispensing, unlabelled counters and bowl changes cannot supply meals. Check **Health** for source status. On startup, the integration checks up to 30 days of available Recorder snapshots and listens for live updates. Recorder exclusions, short retention and offline periods can leave gaps. Saved reports are deduplicated by event type and ID per local day and retained for approximately 400 days. Source edits and deletions do not revise saved events.
+Leave the meal override empty for automatic discovery on the bowl device. If several sources match, choose one in options. For CATLINK select **Last log**. The numeric intake display is unsuitable as a meal log.
+
+- CATLINK EAT sessions use a matching pet, stable ID, timestamp and explicit g or oz. The latest event timestamp wins, with longer duration breaking ties. A revised session can move across midnight.
+- Generic sensors can supply a `meal_events` list with `type: meal`, stable id, pet, timestamp with offset, grams and optional duration_s. IDs are unique per local day. Home Assistant event entities can use `event_type` of `meal`, `eating` or `food_consumed`, pet and grams. The event state supplies the timestamp and default ID. Both generic formats also accept mass and unit (g, kg, mg, lb or oz) instead of grams.
+- For a dedicated feeder without attributed events, configure a verified cumulative consumed mass sensor during setup or reconfiguration. Only positive same-day increments count. Reports use these on days without matched events and leave meal counts blank. A shared counter cannot identify individual pets. Dispensing, counter resets and bowl changes never count as meals.
+
+Check **Health** for source status. On startup, the integration checks up to 30 days of available Recorder snapshots and listens for live updates. Recorder exclusions, short retention and offline periods can leave gaps. Saved meals are retained for approximately 400 days. Source deletions do not erase history.
 
 Estimates assume all attributed feeder meals are dry food at the current configured energy density. **Nutrition → Log food and treats** records a manual meal now. Enter the label kcal per 100 g and amount eaten in grams. Saving clears the amount and keeps the label value. These controls are shared across users. Check both fields before saving. For older meals use the dated action.
 
@@ -18,7 +24,7 @@ The estimated subtotal adds manual wet food and treats to feeder estimates. Logg
 
 As a Home Assistant administrator, open **Nutrition → Reports and foods**. The report opens on the last 30 local dates, including today. Select 7, 30, 90 or 365 days, or set both dates and refresh. The limit is 400 inclusive dates. Weeks start on Monday. Month and week boundaries are clipped to the selected range.
 
-**Download PDF** creates an A4 summary for a veterinary visit. Select the appendix for daily rows and a list of diary foods. **Open PDF to print** opens the same document in a browser PDF viewer where supported. The grouping selector changes the screen table. The PDF always uses daily charts for the selected dates. CSV is available for spreadsheet analysis. Files contain personal pet records. Only the static panel code is served as a frontend asset. The new report endpoint requires an authenticated administrator. The dashboard and existing diary actions retain their original permissions.
+**Download PDF** creates an A4 summary for a veterinary visit. The default appendix includes monthly, weekly and daily grams and estimated kcal, plus diary foods. Clear the checkbox for the summary alone. **Open PDF to print** opens the same document in a browser PDF viewer where supported. The grouping selector changes the screen table. The PDF always uses daily charts for the selected dates. CSV is available for spreadsheet analysis. Files contain personal pet records. Only the static panel code is served as a frontend asset. The new report endpoint requires an authenticated administrator. The dashboard and existing diary actions retain their original permissions.
 
 Days with any food records count toward coverage. Partial days are included. Unknown dates remain blank. Calorie averages use dates with a usable estimate. Days with dry food from both sources are excluded from calorie totals and averages. Their grams remain in separate columns. The feeder uses the current dry energy setting across the whole period. Recorded diary foods retain their label values. The daily median uses only dated weigh-ins. Short Recorder retention can leave early dates empty.
 

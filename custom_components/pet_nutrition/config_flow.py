@@ -9,6 +9,7 @@ from .configuration import SOURCE_KEYS, apply_sources, source_errors
 from .advisory import MODES, operating_mode
 from .alerts import settings
 from .local_sources import LocalSources
+from .sources import supports_meals
 from .control_config import build_control_draft
 from datetime import datetime, timezone
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -144,6 +145,9 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
     async def async_step_observation(self, user_input=None):
         errors = {}
         if user_input is not None:
+            source = user_input.get("meal_event_entity")
+            if source and not supports_meals(self.hass.states.get(source)):
+                errors["meal_event_entity"] = "invalid_meal_source"
             try:
                 LocalSources(**{k: self.config_entry.data.get(k) for k in SOURCE_KEYS},
                     **{k: user_input.get(k) for k in ("animal_weight_entity", "healthy_entity", "native_enabled_entity")})
@@ -162,7 +166,7 @@ class PetNutritionOptionsFlow(config_entries.OptionsFlow):
             step_id="observation", errors=errors,
             data_schema=vol.Schema({
                 **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("animal_weight_entity","sensor"),("healthy_entity","binary_sensor"),("native_enabled_entity","binary_sensor"))},
-                **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("notify_entity","notify"),("coverage_entity","sensor"),("meal_event_entity","sensor"))},
+                **{vol.Optional(k, **({"description": {"suggested_value": self.config_entry.options[k]}} if self.config_entry.options.get(k) else {})): selector.EntitySelector(selector.EntitySelectorConfig(domain=domain)) for k, domain in (("notify_entity","notify"),("coverage_entity","sensor"),("meal_event_entity",["sensor","event"]))},
                 vol.Required("operating_mode", default=operating_mode(self.config_entry.options)): vol.In(list(MODES)),
                 vol.Required("notifications", default=settings(self.config_entry.options)["notifications"]): bool,
                 vol.Required("bowl_stale_minutes", default=settings(self.config_entry.options)["bowl_stale_minutes"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=10080)),

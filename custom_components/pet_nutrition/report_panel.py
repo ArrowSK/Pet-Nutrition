@@ -10,7 +10,7 @@ from homeassistant.core import callback
 from .const import DOMAIN
 from .vet_report import build_report
 
-URL = "/pet_nutrition_static/report-040.js"
+URL = "/pet_nutrition_static/report-041.js"
 
 
 @websocket_api.websocket_command(
@@ -46,6 +46,7 @@ async def report(hass, connection, msg):
             hass.config.time_zone,
             msg["start"],
             msg["end"],
+            runtime.history.evidence(runtime.ledger),
         )
     except (ValueError, OverflowError):
         connection.send_error(

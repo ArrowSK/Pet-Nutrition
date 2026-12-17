@@ -22,7 +22,7 @@ Requires Home Assistant **2026.8.0 or newer** and a calibrated bowl mass sensor.
 4. Enter the pet’s name, current and target weight in kg, and the dry food’s energy density in kcal per 100 g. Select the bowl mass sensor.
 5. Leave the optional consumption and dispensing counters blank unless you have verified that they report cumulative mass with the state class `total_increasing`.
 
-Already downloaded a development build? Choose **0.4.0** in the download or redownload dialog to switch to the tagged version. Keep your existing configuration entry.
+Already downloaded a development build? Choose **0.4.1** in the download or redownload dialog to switch to the tagged version. Keep your existing configuration entry.
 
 For manual installation, copy the folder `custom_components/pet_nutrition` from the [release source archive](https://github.com/ArrowSK/Pet-Nutrition/releases/latest) into the Home Assistant configuration directory under `custom_components/`, then follow steps 2–5 starting with the restart.
 
@@ -41,7 +41,7 @@ A drop in bowl mass can reflect eating, spillage or cleaning. Device reports sta
 
 ## Dashboard
 
-Open **Nutrition → Reports and foods** as an administrator to compare weeks or months, save named foods and download a veterinary report. [Preview the A4 PDF with synthetic data](docs/sample-vet-report.pdf) or see [how reports work](docs/guide.md#reports-and-foods). Home Assistant installs ReportLab automatically. PDF generation runs locally.
+Open **Nutrition → Reports and foods** as an administrator to review daily, weekly and monthly grams and estimated calories, save named foods and download a veterinary report. [Preview the A4 summary page with synthetic data](docs/sample-vet-report.pdf) or see [how reports work](docs/guide.md#reports-and-foods). The detailed PDF includes all three time scales by default. Tracking runs automatically with compatible logs, Home Assistant meal events or a configured consumption counter. Home Assistant installs ReportLab automatically. PDF generation runs locally.
 
 Pet Nutrition adds **Pet Nutrition · [pet name]** to the sidebar when the integration loads. Existing profiles get the dashboard after updating and restarting Home Assistant. Keep the existing entry. No registry export or manual dashboard setup is required.
 

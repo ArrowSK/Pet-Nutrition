@@ -63,3 +63,36 @@ class ReportTests(unittest.TestCase):
         for end in ("2027-06-01", "2026-01-30"):
             with self.assertRaises(ValueError):
                 self.report(end)
+
+    def test_calendar_periods(self):
+        self.events["2026-02-02"] = {"b": {"grams": 5}}
+        self.n.add_profile(
+            profile_id="w", name="Wet", food_type="wet", kcal_per_100g=80
+        )
+        self.n.log_meal(meal_id="m", profile_id="w", timestamp=self.stamp, grams=50)
+        report = self.report()
+        january, february = report["periods"]["month"]
+        sunday, monday = report["periods"]["week"]
+        self.assertIsNone(january["grams"])
+        self.assertEqual(february["grams"], 65)
+        self.assertAlmostEqual(february["estimate"], 85.6)
+        self.assertEqual(february["avg_g"], 32.5)
+        self.assertEqual(sunday["days"], 2)
+        self.assertEqual(sunday["included"], 1)
+        self.assertEqual(sunday["avg_g"], 60)
+        self.assertEqual(monday["grams"], 5)
+        self.assertEqual(monday["start"], "2026-02-02")
+
+    def test_event_priority_and_counter_fallback(self):
+        evidence = [
+            dict(kind="summary", timestamp="2026-01-31T12:00:00Z", consumed_reported=7),
+            dict(kind="consumed_reported", timestamp=self.stamp, grams=9),
+            dict(kind="consumed_reported", timestamp="2026-02-02T10:00:00Z", grams=6),
+            dict(kind="unallocated_consumed", timestamp=self.stamp, grams=20),
+            dict(kind="dispensed_reported", timestamp=self.stamp, grams=12),
+        ]
+        data = build_report(self.n, self.w, self.events, 300, "Europe/Budapest",
+                            "2026-01-31", "2026-02-02", evidence)
+        self.assertEqual([r["grams"] for r in data["rows"]], [7, 10, 6])
+        self.assertEqual([r["count"] for r in data["rows"]], [None, 1, None])
+        self.assertEqual(sum(p["estimate"] for p in data["periods"]["month"]), 69)

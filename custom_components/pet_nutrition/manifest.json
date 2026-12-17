@@ -8,7 +8,7 @@
   "documentation": "https://github.com/ArrowSK/Pet-Nutrition",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/ArrowSK/Pet-Nutrition/issues",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "requirements": ["reportlab==4.4.10"],
   "after_dependencies": [
     "frontend",

@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from hashlib import sha256
 import re
+from .mass import grams as to_grams
 from .ledger import valid_mass, utc_stamp
 
 
@@ -20,16 +21,17 @@ def parse_event(row, pet, now):
                 return None
             name = row.get("petName") or str(row.get("event", "")).removesuffix(" ate")
             mass = re.fullmatch(
-                r"(\d+(?:\.\d+)?)\s*g", str(row["secondSection"]).strip()
+                r"(\d+(?:\.\d+)?)\s*(g|oz)", str(row["secondSection"]).strip()
             )
             duration = re.fullmatch(
                 r"(\d+)\s*s", str(row.get("firstSection", "")).strip()
             )
-            grams = float(mass[1])
+            grams = to_grams(mass[1], mass[2])
             seconds = int(duration[1]) if duration else None
             stamp = datetime.fromtimestamp(int(row["createTime"]) / 1000, timezone.utc)
         elif row.get("type") == "meal":
-            name, grams = row["pet"], row["grams"]
+            name = row["pet"]
+            grams = row["grams"] if "grams" in row else to_grams(row["mass"], row["unit"])
             seconds = row.get("duration_s")
             stamp = datetime.fromisoformat(utc_stamp(row["timestamp"]))
         else:
@@ -55,7 +57,10 @@ def parse_event(row, pet, now):
 
 def summarise(events, density, daily):
     """Only combine distinct categories. A manual dry log may duplicate the feeder."""
-    grams = sum(e["grams"] for e in events) if events else None
+    counter = daily.get("device_reported_grams", {}).get("consumed_reported")
+    grams = sum(e["grams"] for e in events) if events else (
+        counter if valid_mass(counter) and counter > 0 else None
+    )
     dry = (
         round(grams * density / 100, 2)
         if grams is not None and valid_mass(density) and density > 0
@@ -71,6 +76,7 @@ def summarise(events, density, daily):
     last = max(events, key=lambda e: e["timestamp"], default={})
     return {
         "reported_g": grams,
+        "intake_source": "events" if events else "counter" if grams else None,
         "events": len(events) if events else None,
         "reported_dry_kcal": dry,
         "combined_estimate_kcal": estimate,

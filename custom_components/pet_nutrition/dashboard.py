@@ -78,15 +78,18 @@ A diary entry may duplicate a feeder meal. See Nutrition for separate totals.
 {% elif is_number(kcal) %}
 # {{ kcal|float|round(0)|int }} kcal
 
-Estimated today · {{ count if is_number(count) else '—' }} feeder {{ 'meal' if count == '1' else 'meals' }}{{ ' + diary' if is_number(manual) else '' }}
+Estimated today · {% if state_attr(src,'intake_source') == 'counter' %}Consumption counter{% else %}{{ count if is_number(count) else '—' }} feeder {{ 'meal' if count == '1' else 'meals' }}{% endif %}{{ ' + diary' if is_number(manual) else '' }}
 {% elif is_number(manual) %}
 # {{ manual|float|round(0)|int }} kcal
 
 Diary only · No feeder estimate
 {% else %}
-### No meals recorded yet
+### No matching meal reports today
 {% endif %}
-{% if status == 'source_unavailable' %}
+{% if status == 'invalid_source' %}
+
+**Check the meal sensor.** In integration options, clear the override or select CATLINK Last log. Numeric totals contain no meal events.
+{% elif status == 'source_unavailable' %}
 
 **Meal sensor offline.** Reports may be incomplete.
 {% elif status == 'select_source' %}
@@ -132,7 +135,7 @@ STATUS = """**Mode** · {{ states('@advisory_mode@')|replace('_',' ')|capitalize
 
 {% if not is_state("@advisory_status@","observation_only") %}**Review** · {{ states('@advisory_status@')|replace('_',' ')|capitalize }}
 
-{% endif %}**Meal history** · {{ {'recorder_checked':'Recorder checked','live_only':'Live reports only','source_unavailable':'Sensor offline','select_source':'Choose a sensor'}.get(states('@reported_status@'),states('@reported_status@')|replace('_',' ')|capitalize) }}"""
+{% endif %}**Meal history** · {{ {'consumption_counter':'Consumption counter','recorder_checked':'Recorder checked','live_only':'Live reports only','source_unavailable':'Sensor offline','select_source':'Choose a sensor','invalid_source':'Expected a meal log. Check integration options.'}.get(states('@reported_status@'),states('@reported_status@')|replace('_',' ')|capitalize) }}"""
 
 TECH = """<details><summary>Technical details</summary>
 
